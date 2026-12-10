@@ -1,4 +1,6 @@
 # Software Requirements Specification (SRS)
+> **LƯU Ý:** Tài liệu này hiện tại chỉ là bản **demo / nháp khung**, chưa chính thức và không phải nội dung thật của dự án.
+
 **Dự án:** Hệ thống Gọi món qua mã QR tại bàn cho Quán Cà phê / Nhà hàng
 
 ## 1. Giới thiệu
@@ -35,3 +37,4 @@
 ## 4. Yêu cầu phi chức năng (Non-Functional Requirements)
 - **Giao diện:** Responsive, tối ưu trải nghiệm di động cho phân hệ Khách hàng và màn hình tablet/desktop cho KDS, POS, Admin.
 - **Hiệu năng & Trạng thái:** Quản lý state tập trung bằng Zustand, hỗ trợ đồng bộ đa tab qua `BroadcastChannel` khi chạy mock mode.
+

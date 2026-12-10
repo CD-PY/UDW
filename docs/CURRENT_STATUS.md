@@ -1,5 +1,7 @@
 # Trạng thái hiện tại của dự án (Current Status)
 
+> **LƯU Ý:** Tài liệu này hiện tại chỉ là bản **demo / nháp khung**, chưa chính thức và không phải nội dung thật của dự án.
+
 **Cập nhật lần cuối:** 2026-12-10
 
 ## 1. Hạ tầng & Cấu hình đã hoàn thành
@@ -22,3 +24,4 @@
 - [ ] Thành viên 1: Hoàn thiện UI/UX phân hệ Khách hàng (chi tiết món, ghi chú món, tìm kiếm, đồng bộ realtime `BroadcastChannel` trên `OrderStatusPage`).
 - [ ] Thành viên 2: Hoàn thiện phân hệ Bếp (KDS) & Thu ngân (POS) (lắng nghe `realtimeService`, tách hóa đơn, đổi trạng thái bàn).
 - [ ] Thành viên 3: Hoàn thiện phân hệ Admin (CRUD thực đơn, CRUD bàn & tải/in QR code, lọc thống kê doanh thu).
+

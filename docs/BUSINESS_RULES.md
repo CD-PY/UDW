@@ -1,5 +1,7 @@
 # Quy tắc nghiệp vụ (Business Rules)
 
+> **LƯU Ý:** Tài liệu này hiện tại chỉ là bản **demo / nháp khung**, chưa chính thức và không phải nội dung thật của dự án.
+
 ## 1. Quy tắc Phiên bàn & Gọi món (Customer)
 - **BR-01:** Khách hàng truy cập trực tiếp qua đường dẫn `/order/:tableId` từ mã QR tại bàn mà không cần đăng nhập tài khoản.
 - **BR-02:** Mỗi đơn hàng được gắn với `tableId` cụ thể và khởi tạo ở trạng thái `pending`.
@@ -18,3 +20,4 @@
 - **BR-08:** `admin` có quyền truy cập toàn bộ các phân hệ (`/admin`, `/staff`, `/kitchen`).
 - **BR-09:** `staff` chỉ truy cập được `/staff`.
 - **BR-10:** `kitchen` chỉ truy cập được `/kitchen`.
+

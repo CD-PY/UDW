@@ -1,5 +1,7 @@
 # Hợp đồng dữ liệu (Data Contract)
 
+> **LƯU Ý:** Tài liệu này hiện tại chỉ là bản **demo / nháp khung**, chưa chính thức và không phải nội dung thật của dự án.
+
 Tài liệu này mô tả cấu trúc dữ liệu dùng chung trong `src/data/mockData.js` và `src/store/`.
 
 ## 1. Enum Constants
@@ -62,3 +64,4 @@ Tài liệu này mô tả cấu trúc dữ liệu dùng chung trong `src/data/mo
   ]
 }
 ```
+

@@ -1,5 +1,7 @@
 # Tài liệu API (API Contract)
 
+> **LƯU Ý:** Tài liệu này hiện tại chỉ là bản **demo / nháp khung**, chưa chính thức và không phải nội dung thật của dự án.
+
 > Hiện tại dự án đang sử dụng **Mock Data + `BroadcastChannel`** tại `src/api/client.js`. Tài liệu này định nghĩa các endpoint chuẩn để tích hợp Backend sau này.
 
 ## Base URL
@@ -31,3 +33,4 @@
 | :--- | :--- | :--- |
 | `ORDER_CREATED` | `Order` object | Phát khi khách gửi đơn mới xuống bếp |
 | `ORDER_UPDATED` | `{ orderId, status }` | Phát khi Bếp hoặc Thu ngân đổi trạng thái đơn |
+
