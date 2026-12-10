@@ -6,6 +6,16 @@
 
 ---
 
+## Ghi chú Công nghệ & Môi trường phát triển
+
+- **Ngôn ngữ lập trình:** JavaScript (ES6+), HTML5, CSS3 (không sử dụng TypeScript).
+- **Framework & Thư viện:** ReactJS (khởi tạo bằng Vite), Tailwind CSS v4, React Router DOM (định tuyến & phân quyền), Zustand (quản lý trạng thái), Lucide React (biểu tượng), `qrcode.react` (sinh mã QR bàn), Recharts (biểu đồ doanh thu), `react-hot-toast` (thông báo & cơ chế Undo 5s).
+- **Đồng bộ Real-time:** Sử dụng `BroadcastChannel` mô phỏng đồng bộ đa tab tức thời (thiết kế sẵn lớp service để nâng cấp lên `Socket.io`/Firebase).
+- **Môi trường & Công cụ:** Node.js (LTS) + npm, ESLint kiểm soát lỗi code, trình duyệt Chrome/Edge (DevTools kiểm thử giao diện Mobile-first).
+- **Quản lý mã nguồn:** Git & GitHub ([github.com/CD-PY/UDW](https://github.com/CD-PY/UDW)) theo quy trình nhánh `main` → `dev` → `feat/*`.
+
+---
+
 ## Giai đoạn 1 (1.0): Khởi Tạo
 
 | STT | Chức năng | Chi tiết | Mô tả | Thành viên | Thời gian (giờ) | Timeline | Tiến độ - Trạng thái |

@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local-only master plan Excel file
+docs/HKT - MASTER PLAN DỰ ÁN - 2026.xlsx
