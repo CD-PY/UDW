@@ -47,7 +47,7 @@ Vì hệ thống **không sử dụng Cloud Functions hay backend server tùy ch
 | **SDK & Hạ tầng** | `package.json` chưa cài đặt `firebase`; `src/api/client.js` chỉ có `BroadcastChannel('udw_qr_order_realtime')` và `fetch` khung. | Kết nối Cloud Firestore + Firebase Auth (`onSnapshot` `< 1s`), giữ `BroadcastChannel` làm chế độ fallback cục bộ. | Thiết kế lớp `src/services/firebase.js` và `realtimeAdapter.js` tách biệt giao vận khỏi store/UI (`VITE_REALTIME_MODE=firestore \| mock`). |
 | **Xác thực & Vai trò** | `mockData.js` & `authStore.js` chỉ có 3 vai trò (`admin`, `staff`, `kitchen`), mật khẩu plaintext trong JS, lưu `localStorage`. | 5 vai trò (`guest` qua Anonymous Auth; `staff`, `kitchen`, `cashier`, `admin` qua Email/Password + `users/{uid}` có cờ `isActive`). | Tách riêng `cashier` và `guest`; bổ sung Firebase Auth bootstrap (`onAuthStateChanged`), giám sát `isActive` real-time và Secondary Firebase App cho luồng Admin tạo nhân viên. |
 | **Định tuyến & Bảo vệ** | `AppRoutes.jsx` có `/` redirect `/order/1` (không token), `/staff` gộp POS, chưa có `/cashier`, `/admin/settings`, `/admin/users`, `/admin/promotions`. `ProtectedRoute.jsx` chưa kiểm tra `authLoading` và `isActive`. | 12 tuyến đường chuẩn cho 5 vai trò; `/order/:tableId?token=...` bắt buộc xác thực `qrToken`; `ProtectedRoute` chặn chéo vai trò và thu hồi phiên ngay khi `isActive === false`. | Chuẩn hóa bảng định tuyến 5 vai trò, luồng guard bất đồng bộ `initializing -> anonymous \| staff \| unauthenticated` và trang lỗi QR không hợp lệ. |
-| **Luồng gọi món** | `sessionStore.js` và `OrderMenuPage.jsx` dùng giỏ hàng `cart[]` trong RAM (mất khi F5), chưa có modal tùy chỉnh món, chưa có `sessions`, `roundNumber` hay Undo 5s. | Gọi món trực tiếp kèm **Undo 5 giây** (`BR-04`), Dish Customization Modal (size/đường/đá/topping/note), nhiều đợt `roundNumber` chung `sessions` (`BR-01`), sống sót qua reload. | Thay thế `cart[]` bằng `pendingUndoBuffer` lưu `sessionStorage` + Transaction tăng `currentRound` và ghi đơn chunked tối đa 6 items/doc. |
+| **Luồng gọi món** | `sessionStore.js` và `OrderMenuPage.jsx` dùng giỏ hàng `cart[]` trong RAM (mất khi F5), chưa có modal tùy chỉnh món, chưa có `sessions`, `roundNumber` hay Undo 5s. | Gọi món trực tiếp kèm **Undo 5 giây** (`BR-04`), Dish Customization Modal (size/đường/đá/topping/note), nhiều đợt `roundNumber` chung `sessions` (`BR-01`), sống sót qua reload. | Thay thế `cart[]` bằng `pendingUndoBuffer` lưu `sessionStorage` + Transaction tăng `currentRound` và ghi đơn chunked tối đa 5 items/doc. |
 | **Chuẩn hóa Enum** | `ORDER_STATUS` viết thường (`pending`, `preparing`, `ready`, `served`, `paid`, `cancelled`), thiếu `CONFIRMED`. `TABLE_STATUS` dùng `available`, `occupied`, `reserved`. | `orders.status`: `PENDING \| CONFIRMED \| PREPARING \| READY \| SERVED \| PAID \| CANCELLED`. `tables.status`: `empty \| serving \| calling_staff \| request_payment`. | Áp đặt enum chuẩn của `docs/SRS.md` trên toàn bộ schema, Security Rules, composite index và giao diện. |
 | **Phân hệ vận hành** | `KitchenKDSPage.jsx` cho phép bếp bấm `READY -> SERVED` (sai quyền); `TableMapPOSPage.jsx` gộp Staff & POS; `AdminDashboardPage.jsx` dùng dữ liệu tĩnh; `QRTableManagerPage.jsx` tạo URL không có `?token=`. | Tách bạch Staff (duyệt đầu phiên, gọi hỗ trợ, `READY -> SERVED`, chuyển/gộp bàn), KDS (FIFO + âm báo + hết món + Batching), Cashier (POS, voucher, Split Bill, VietQR, in bill, đóng phiên + xoay vòng `qrToken`), Admin (CRUD đầy đủ + thống kê thật). | Thu hồi quyền `READY -> SERVED` khỏi `/kitchen` sang `/staff/tables`; thiết kế các module dịch vụ riêng cho từng phân hệ và thuật toán Transaction đồng bộ đa thiết bị. |
 | **Phạm vi tài liệu** | `MASTER_PLAN.md` (14 mục) có hạng mục Khách hàng thân thiết & giao hàng; các file `API.md`, `DATA_CONTRACT.md`, `BUSINESS_RULES.md`, `CURRENT_STATUS.md` mang nhãn nháp. | `docs/SRS.md` v1.0 là nguồn chuẩn duy nhất gồm **19 hạng mục**, loại bỏ OTP, giỏ hàng truyền thống, tích điểm loyalty và backend tùy chỉnh. | Toàn bộ kiến trúc bám sát 100% `docs/SRS.md` v1.0 và chuẩn hóa đối chiếu 19/19 hạng mục. |
@@ -155,7 +155,7 @@ Mô hình dữ liệu logic của `docs/SRS.md` được hiện thực hóa thà
 
 #### 1. `tables/{tableId}` và Subcollection `tables/{tableId}/secrets/qr`
 - **ID tài liệu (`tables/{tableId}`):** Chuỗi định danh bàn ổn định (ví dụ `'table-01'`, `'1'`).
-- **Lý do phi chuẩn hóa (Denormalization):** Lưu `qrTokenHash` (SHA-256 Base64 của `qrToken`) trực tiếp trên `tables/{tableId}` để khách hàng có thể kiểm tra tính hợp lệ của QR bằng 1 lần `get(tables/{tableId})` mà không lộ `qrToken` gốc; đồng thời lưu `lastServiceCallAt` để Security Rules kiểm soát cooldown 60 giây (`BR-06`) ở cấp CSDL.
+- **Lý do phi chuẩn hóa (Denormalization):** Lưu `qrTokenHash` (chuỗi SHA-256 Hex viết thường 64 ký tự của `qrToken`) trực tiếp trên `tables/{tableId}` để khách hàng có thể kiểm tra tính hợp lệ của QR bằng 1 lần `get(tables/{tableId})` mà không lộ `qrToken` gốc; đồng thời lưu `lastServiceCallAt` để Security Rules kiểm soát cooldown 60 giây (`BR-06`) ở cấp CSDL.
 
 | Trường (`tables/{tableId}`) | Kiểu dữ liệu | Bắt buộc / Nullability | Mặc định | Ràng buộc & Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
@@ -165,7 +165,7 @@ Mô hình dữ liệu logic của `docs/SRS.md` được hiện thực hóa thà
 | `capacity` | `number` (int) | Bắt buộc | `4` | Sức chứa `>= 1` |
 | `status` | `string` (enum) | Bắt buộc | `'empty'` | `'empty' \| 'serving' \| 'calling_staff' \| 'request_payment'` |
 | `currentSessionId` | `string \| null` | Nullable | `null` | ID của phiên đang mở; bắt buộc `null` khi `status === 'empty'` |
-| `qrTokenHash` | `string` | Bắt buộc | — | Chuỗi Base64 của `SHA-256(qrToken)` (44 ký tự); **không lưu plaintext `qrToken` tại đây** |
+| `qrTokenHash` | `string` | Bắt buộc | — | Chuỗi Hex viết thường 64 ký tự `[0-9a-f]{64}` của `SHA-256(qrToken)` (khớp tuyệt đối giữa Web Crypto API và `hashing.sha256().toHexString().lower()` trên Rules, tránh lệch Base64/Base64URL và padding `=`); **không lưu plaintext `qrToken` tại đây** |
 | `lastServiceCallAt` | `Timestamp \| null` | Nullable | `null` | Thời điểm bấm Gọi nhân viên / Yêu cầu thanh toán gần nhất (`BR-06`) |
 | `lastServiceCallType` | `string \| null` | Nullable | `null` | `'calling_staff' \| 'request_payment' \| null` |
 | `updatedAt` | `Timestamp` | Bắt buộc | `serverTimestamp()` | Thời điểm cập nhật cuối |
@@ -205,6 +205,7 @@ Mô hình dữ liệu logic của `docs/SRS.md` được hiện thực hóa thà
 | `guestUids` | `Array<string>` | Bắt buộc | `[uid]` | Danh sách Firebase Anonymous UIDs đã tham gia phiên (`BR-01`) |
 | `joinProof` | `Object \| null` | Nullable | `null` | `{ uid: string, token: string } \| null`. Bằng chứng xác thực khi thiết bị mới tham gia phiên đang mở; khởi tạo `null` lúc tạo phiên |
 | `mergedIntoSessionId` | `string \| null` | Nullable | `null` | Nếu phiên bị gộp vào phiên khác, chứa `sessionA.id`; dùng để chặn kích hoạt đánh giá sau thanh toán ở phiên nguồn |
+| `pendingMerge` | `Object \| null` | Nullable | `null` | `{ targetSessionId, targetTableId, targetTableName, roundOffset, mergedVerified } \| null`. Chỉ đặt khi gộp bàn vượt `> 400` đơn (Two-Phase Idempotent Resume) để khóa nhận đơn mới trên phiên nguồn và cho phép tiếp tục chuyển đơn nếu gián đoạn giữa chừng |
 | `redirectInfo` | `Object \| null` | Nullable | `null` | `{ targetTableId: string, targetToken: string } \| null`. Chỉ ghi khi chuyển/gộp bàn để các thiết bị đang mở phiên cũ tự chuyển hướng an toàn mà không lộ `secrets/qr` của bàn khác; xóa về `null` khi đóng phiên thanh toán |
 | `qrToken` | `string` | Bắt buộc | — | Bằng chứng token QR lúc khởi tạo phiên, đối chiếu SHA-256 với `tables/{tableId}.qrTokenHash` (chỉ kiểm tra ở thao tác `create`) |
 | `updatedAt` | `Timestamp` | Bắt buộc | `serverTimestamp()` | Thời điểm cập nhật cuối |
@@ -212,8 +213,8 @@ Mô hình dữ liệu logic của `docs/SRS.md` được hiện thực hóa thà
 #### 3. `orders/{orderId}`
 - **ID tài liệu:** Auto-ID Firestore.
 - **Ràng buộc giới hạn Firestore Rules (`<= 10` `get()`/doc & `<= 20` reads/transaction):**
-  - Mảng `items` trong mỗi document `orders` bị giới hạn cứng từ **`1` đến `6` phần tử**: mỗi lần kiểm tra `orders` create trong Security Rules cần `1` `get(tables)` + `1` `get(sessions)` + `1` `getAfter(sessions)` + tối đa `6` `get(menu_items)` = **`9/10` lượt `get()/getAfter()` tối đa cho 1 document**.
-  - Đồng thời, Firestore giới hạn tối đa **`20` lượt đọc (`get()/exists()/getAfter()`) trên toàn bộ một `runTransaction` nhiều tài liệu**. Do đó, một `runTransaction` gọi món chỉ được phép ghi tối đa **`2` document `orders` (`<= 12` món khác nhau)** cùng lúc với cập nhật `sessions.currentRound` (`1 table + 1 session get + 1 session getAfter + 12 menu_items = 15 <= 20` lượt đọc phân biệt). Nếu khách đặt `> 12` món khác nhau trong một lần, client tự động chia thành các transaction tuần tự nối tiếp (mỗi transaction tối đa `2` `orders` docs).
+  - Mảng `items` trong mỗi document `orders` bị giới hạn cứng từ **`1` đến `5` phần tử**: mỗi lần kiểm tra `orders` create trong Security Rules cần `1` `get(tables)` + `1` `get(sessions)` + `1` `getAfter(sessions)` + tối đa `5` `get(menu_items)` = **`8/10` lượt `get()/getAfter()` tối đa cho 1 document** (giữ biên an toàn 2 lượt đọc phòng trường hợp engine phát sinh kiểm tra tồn tại bổ sung; bắt buộc xác minh trên Firestore Emulator).
+  - Đồng thời, Firestore giới hạn tối đa **`20` lượt đọc (`get()/exists()/getAfter()`) trên toàn bộ một `runTransaction` nhiều tài liệu**. Do đó, một `runTransaction` gọi món chỉ được phép ghi tối đa **`2` document `orders` (`<= 10` món khác nhau)** cùng lúc với cập nhật `sessions.currentRound` (`1 table + 1 session get + 1 session getAfter + 10 menu_items = 13 <= 20` lượt đọc phân biệt). Nếu khách đặt `> 10` món khác nhau trong một lần, client tự động chia thành các transaction tuần tự nối tiếp (mỗi transaction tối đa `2` `orders` docs).
 
 | Trường | Kiểu dữ liệu | Nullability | Mặc định | Ràng buộc & Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
@@ -223,7 +224,7 @@ Mô hình dữ liệu logic của `docs/SRS.md` được hiện thực hóa thà
 | `tableName` | `string` | Bắt buộc | — | Denormalized từ `tables.name` cho màn hình KDS |
 | `roundNumber` | `number` (int) | Bắt buộc | `1` | Số thứ tự đợt gọi (`>= 1`) |
 | `status` | `string` (enum) | Bắt buộc | `'PENDING'` | `'PENDING' \| 'CONFIRMED' \| 'PREPARING' \| 'READY' \| 'SERVED' \| 'PAID' \| 'CANCELLED'` |
-| `items` | `Array<OrderItem>` | Bắt buộc | — | Mảng `1..6` phần tử; cấu trúc `OrderItem` bên dưới |
+| `items` | `Array<OrderItem>` | Bắt buộc | — | Mảng `1..5` phần tử; cấu trúc `OrderItem` bên dưới |
 | `orderTotal` | `number` (int) | Bắt buộc | — | Tổng tiền VND của document đơn (`sum(items[i].lineTotal)`), xác thực chính xác trong Rules |
 | `createdByUid` | `string` | Bắt buộc | `auth.uid` | UID của người tạo đơn (`FR-AUTH-03`) |
 | `qrToken` | `string` | Bắt buộc | — | Token QR đối chiếu SHA-256 với `tables/{tableId}.qrTokenHash` tại thời điểm ghi |
@@ -287,7 +288,8 @@ Mô hình dữ liệu logic của `docs/SRS.md` được hiện thực hóa thà
 | `updatedAt` | `Timestamp` | Bắt buộc | `serverTimestamp()` | Thời điểm cập nhật |
 
 #### 6. `store_config/{configId}` (Document chuẩn: `store_config/default`)
-- **Cách ly bảo mật (`NFR-03`):** Chỉ các vai trò nhân sự (`staff`, `kitchen`, `cashier`, `admin`) được phép đọc; chỉ `admin` được phép ghi. **`guest` bị cấm đọc/ghi hoàn toàn** `store_config`. Màn hình Khách hàng lấy tên quán từ hằng số mặc định/biến môi trường (`VITE_STORE_NAME`) và dùng `60` giây mặc định cho cooldown local kết hợp kiểm tra timestamp trên `tables/{tableId}` tại Security Rules.
+- **Cách ly bảo mật (`NFR-03`) & Lưu ý vận hành tên quán:** Chỉ các vai trò nhân sự (`staff`, `kitchen`, `cashier`, `admin`) được phép đọc; chỉ `admin` được phép ghi. **`guest` bị cấm đọc/ghi hoàn toàn** `store_config` nhằm cô lập thông tin tài khoản ngân hàng. Màn hình Khách hàng lấy tên quán từ biến môi trường build-time (`VITE_STORE_NAME`) và dùng `60` giây mặc định cho cooldown local kết hợp kiểm tra timestamp trên `tables/{tableId}` tại Security Rules.
+  - **Ràng buộc vận hành:** Khi Admin cập nhật `storeName` tại `/admin/settings`, tên quán mới có hiệu lực tức thì trên POS và mẫu in hóa đơn; riêng tiêu đề trên màn hình Khách hàng chỉ cập nhật sau khi quản trị viên cập nhật biến `VITE_STORE_NAME` trên Vercel/Netlify và thực hiện build/redeploy lại (xem Mục 9.3).
 
 | Trường | Kiểu dữ liệu | Nullability | Mặc định | Ràng buộc & Ý nghĩa |
 | :--- | :--- | :--- | :--- | :--- |
@@ -427,7 +429,7 @@ service cloud.firestore {
     function matchesTableQr(tableId, token) {
       return token is string
         && token.size() >= 16
-        && hashing.sha256(token.toUtf8()).toBase64()
+        && hashing.sha256(token.toUtf8()).toHexString().lower()
            == get(/databases/$(database)/documents/tables/$(tableId)).data.qrTokenHash;
     }
 
@@ -505,8 +507,7 @@ service cloud.firestore {
         + itemLineTotalAt(items, 1)
         + itemLineTotalAt(items, 2)
         + itemLineTotalAt(items, 3)
-        + itemLineTotalAt(items, 4)
-        + itemLineTotalAt(items, 5);
+        + itemLineTotalAt(items, 4);
     }
 
     // ========================
@@ -634,6 +635,7 @@ service cloud.firestore {
           && request.resource.data.paymentMethod == null
           && request.resource.data.joinProof == null
           && request.resource.data.mergedIntoSessionId == null
+          && request.resource.data.pendingMerge == null
           && request.resource.data.redirectInfo == null
           && request.resource.data.guestUids == [request.auth.uid]
           && matchesTableQr(request.resource.data.tableId, request.resource.data.qrToken)
@@ -647,6 +649,7 @@ service cloud.firestore {
           // Guest tham gia phiên đang mở: bắt buộc chứng minh token mới qua joinProof và chưa có trong guestUids (BR-01)
           isSignedIn()
           && resource.data.status == 'active'
+          && resource.data.pendingMerge == null
           && !(request.auth.uid in resource.data.guestUids)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestUids', 'joinProof', 'updatedAt'])
           && request.resource.data.joinProof is map
@@ -661,6 +664,7 @@ service cloud.firestore {
           // Guest tăng bộ đếm roundNumber nguyên tử khi chốt đơn
           isSignedIn()
           && resource.data.status == 'active'
+          && resource.data.pendingMerge == null
           && request.auth.uid in resource.data.guestUids
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentRound', 'updatedAt'])
           && request.resource.data.currentRound == resource.data.currentRound + 1
@@ -678,12 +682,12 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/sessions/$(resource.data.sessionId))
             && request.auth.uid in get(/databases/$(database)/documents/sessions/$(resource.data.sessionId)).data.guestUids);
 
-      // Tạo đơn: tối đa 9/10 lượt đọc (tables:1 + sessions get:1 + sessions getAfter:1 + tối đa 6 menu_items)
+      // Tạo đơn: tối đa 8/10 lượt đọc (tables:1 + sessions get:1 + sessions getAfter:1 + tối đa 5 menu_items)
       allow create: if isSignedIn()
         && request.resource.data.createdByUid == request.auth.uid
         && request.resource.data.items is list
         && request.resource.data.items.size() >= 1
-        && request.resource.data.items.size() <= 6
+        && request.resource.data.items.size() <= 5
         && request.resource.data.roundNumber is int
         && request.resource.data.roundNumber >= 1
         && request.resource.data.roundNumber == getAfter(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.currentRound
@@ -697,6 +701,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/tables/$(request.resource.data.tableId)).data.currentSessionId == request.resource.data.sessionId
         && request.resource.data.tableName == get(/databases/$(database)/documents/tables/$(request.resource.data.tableId)).data.name
         && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status == 'active'
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.pendingMerge == null
         && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.tableId == request.resource.data.tableId
         && request.auth.uid in get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.guestUids
         && (
@@ -710,8 +715,7 @@ service cloud.firestore {
         && validateOrderItemAt(request.resource.data.items, 1)
         && validateOrderItemAt(request.resource.data.items, 2)
         && validateOrderItemAt(request.resource.data.items, 3)
-        && validateOrderItemAt(request.resource.data.items, 4)
-        && validateOrderItemAt(request.resource.data.items, 5);
+        && validateOrderItemAt(request.resource.data.items, 4);
 
       // Chuyển trạng thái theo vai trò nghiêm ngặt
       allow update: if (
@@ -931,12 +935,12 @@ stateDiagram-v2
     - Nếu `session.tableId` thay đổi (do Chuyển bàn) hoặc `session.mergedIntoSessionId != null` (do Gộp bàn) trong lúc đang đếm 5s: hệ thống tự động cập nhật đích `tableId`/`sessionId`/`qrToken` của `pendingUndoBuffer` (`udw_undo_active`) theo `redirectInfo` trước khi thực thi commit.
     - Nếu `session.status === 'closed' && session.mergedIntoSessionId == null` (Thu ngân đã đóng phiên): hủy bỏ `pendingUndoBuffer` ngay lập tức, xóa `udw_undo_active` và thông báo phiên đã thanh toán.
 - **Tăng `roundNumber` nguyên tử, Chia lô & Xử lý lỗi Mạng khi Commit:**
-  - Khi hết 5 giây, `orderService.commitOrderBatch()` chia `items[]` thành từng nhóm tối đa `6` phần tử (`chunkArray(items, 6)`), và gom tối đa **`2` document `orders` (`<= 12` món khác nhau)** vào một `runTransaction` (đọc `sessions/{sessionId}`, kiểm tra `status === 'active'`, tăng `session.currentRound = nextRound`, ghi tối đa 2 `orders` docs với `roundNumber == nextRound` -> tổng lượt đọc phân biệt `15 <= 20` giới hạn transaction của Firestore). Nếu đợt gọi có `> 12` món khác nhau, client thực thi tuần tự các transaction nối tiếp nhau.
+  - Khi hết 5 giây, `orderService.commitOrderBatch()` chia `items[]` thành từng nhóm tối đa `5` phần tử (`chunkArray(items, 5)`), và gom tối đa **`2` document `orders` (`<= 10` món khác nhau)** vào một `runTransaction` (đọc `sessions/{sessionId}`, kiểm tra `status === 'active' && pendingMerge === null`, tăng `session.currentRound = nextRound`, ghi tối đa 2 `orders` docs với `roundNumber == nextRound` -> tổng lượt đọc phân biệt `13 <= 20` giới hạn transaction của Firestore, mỗi document chỉ dùng `8/10` lượt `get()`). Nếu đợt gọi có `> 10` món khác nhau, client thực thi tuần tự các transaction nối tiếp nhau.
   - **Xử lý mất mạng lúc hết 5 giây (`NFR-05`):** Do `runTransaction` của Firestore yêu cầu kết nối trực tiếp tới server (không chạy ngoại tuyến), nếu `commitOrderBatch()` nhận lỗi mạng/`unavailable`, client **giữ nguyên `udw_undo_active` trong `sessionStorage`**, hiển thị biểu ngữ *"Mất kết nối mạng — Đơn đang chờ sẽ được gửi khi bấm Thử lại hoặc khi có mạng trở lại"* và đăng ký sự kiện `window` `online` để tự động gửi lại nếu phiên vẫn còn `'active'`.
 
 #### 2. Phiên bàn dùng chung đa thiết bị & Xác thực QR (`FR-CUST-01`, `BR-01`)
 - **Xác thực Token bằng Web Crypto API:**
-  - Khi truy cập `/order/:tableId?token=...`, client đọc `tables/{tableId}` (`getDoc`) và tính `tokenHash = base64(await crypto.subtle.digest('SHA-256', utf8Encode(token)))`.
+  - Khi truy cập `/order/:tableId?token=...`, client đọc `tables/{tableId}` (`getDoc`) và tính `tokenHash = sha256HexLower(token)` bằng Web Crypto API (`Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))).map((b) => b.toString(16).padStart(2, '0')).join('')` -> đúng 64 ký tự Hex viết thường, khớp 100% với `hashing.sha256(token.toUtf8()).toHexString().lower()` trong Firestore Rules).
   - Nếu `table` không tồn tại hoặc `tokenHash !== table.qrTokenHash`: khóa toàn bộ nút gọi món/hỗ trợ và hiển thị màn hình *"Mã QR không hợp lệ hoặc phiên đã kết thúc"*. Token hợp lệ được giữ trong `sessionStorage` theo `tableId` để phục vụ điều hướng qua lại `/order/:tableId/status`.
 - **Quy trình Mở mới, Tham gia & Tái kết nối phiên (tránh deadlock `PERMISSION_DENIED` khi F5 / Chuyển bàn / Gộp bàn):**
   - Thiết bị Khách **không** gắn `onSnapshot(sessionRef)` trước khi xác nhận `uid` đã nằm trong `guestUids`.
@@ -988,7 +992,7 @@ sequenceDiagram
   1. `staff` truy vấn danh sách `orders` chưa kết thúc của `sessionA` kèm ghi nhận `expectedRound = sessionA.currentRound`.
   2. Mở `runTransaction` đọc `tables/A`, `tables/B`, `tables/B/secrets/qr` và `sessions/{sessionA}`:
      - Kiểm tra điều kiện tiên quyết: `tables/B.status === 'empty' && tables/B.currentSessionId === null`, `sessionA.status === 'active'`, và `sessionA.currentRound === expectedRound` (nếu có đơn khách vừa gửi xen ngang làm lệch `currentRound`, hủy transaction để đọc lại `orders` và thử lại, chống bỏ sót đơn chuyển bàn).
-     - Sinh `newTokenA` ngẫu nhiên cho bàn A (`hashA = sha256Base64(newTokenA)`).
+     - Sinh `newTokenA` ngẫu nhiên cho bàn A (`hashA = sha256HexLower(newTokenA)`).
      - Cập nhật `sessions/{sessionA}`: `tableId: B.id`, `tableName: B.name`, `qrToken: secretB.qrToken`, `redirectInfo: { targetTableId: B.id, targetToken: secretB.qrToken }`, `updatedAt: serverTimestamp()`.
      - Cập nhật `tables/B`: `status: tables/A.status`, `currentSessionId: sessionA.id`, `updatedAt: serverTimestamp()`.
      - Reset `tables/A`: `status: 'empty'`, `currentSessionId: null`, `qrTokenHash: hashA`, `lastServiceCallAt: null`, `lastServiceCallType: null`, `updatedAt: serverTimestamp()`.
@@ -1010,7 +1014,11 @@ sequenceDiagram
        - `mergedIntoSessionId: sessionA.id` (bắt buộc khác `null` để Security Rules và UI Khách biết đây là phiên bị gộp, **không kích hoạt màn hình Đánh giá món sau thanh toán**)
        - `redirectInfo: { targetTableId: A.id, targetToken: secretA.qrToken }`
      - Reset `tables/B` về `'empty'`, `currentSessionId: null`, xoay vòng `qrTokenHash` mới cho B và ghi `tables/B/secrets/qr`.
-     - **Ngay trong cùng `runTransaction`** (khi tổng doc `<= 450`), chuyển toàn bộ `orders` chưa `CANCELLED` của `sessionB` sang `sessionA`: gán `sessionId: sessionA.id`, `tableId: A.id`, `tableName: A.name`, `roundNumber: order.roundNumber + roundOffset`, `updatedAt: serverTimestamp()`, đồng thời nếu `mergedVerified === true` và đơn đang ở `'PENDING'`, thăng cấp lên `'CONFIRMED'` để KDS nhận ngay (tương tự với các đơn `PENDING` của `sessionA` nếu `sessionB` vốn đã xác thực). Trường hợp cực đoan `> 400` doc mới fallback sang `writeBatch` chia lô `<= 450`.
+     - **Ngay trong cùng `runTransaction`** (khi tổng doc `<= 450`), chuyển toàn bộ `orders` chưa `CANCELLED` của `sessionB` sang `sessionA`: gán `sessionId: sessionA.id`, `tableId: A.id`, `tableName: A.name`, `roundNumber: order.roundNumber + roundOffset`, `updatedAt: serverTimestamp()`, đồng thời nếu `mergedVerified === true` và đơn đang ở `'PENDING'`, thăng cấp lên `'CONFIRMED'` để KDS nhận ngay (tương tự với các đơn `PENDING` của `sessionA` nếu `sessionB` vốn đã xác thực).
+     - **Cơ chế Idempotent Two-Phase Resume khi vượt `> 400` documents (bảo đảm không mất nhất quán nếu lỗi giữa chừng):**
+       1. **Pha 1 — Khóa phiên nguồn & Chuyển lô đơn idempotent:** Không đóng `sessions/{sessionB}` trước. Thay vào đó, `staff` ghi `pendingMerge: { targetSessionId: sessionA.id, targetTableId: A.id, targetTableName: A.name, roundOffset: sessionA.currentRound, mergedVerified }` lên `sessions/{sessionB}`. Nhờ điều kiện `pendingMerge == null` trong Security Rules, khách ở bàn B bị khóa tạo đơn mới ngay lập tức. Tiếp theo, client truy vấn các đơn còn lại thỏa `where('sessionId', '==', sessionB.id)` và chạy tuần tự các `writeBatch` (`<= 450` ops/lô) để chuyển `sessionId -> sessionA.id`, `tableId -> A.id`, `tableName -> A.name`, `roundNumber -> order.roundNumber + pendingMerge.roundOffset` (và nâng `PENDING -> CONFIRMED` nếu `mergedVerified`). Do mỗi đơn đã chuyển không còn khớp điều kiện `sessionId == sessionB.id`, việc chạy lại hoàn toàn **idempotent** và không bao giờ cộng trùng `roundOffset`.
+       2. **Pha 2 — Chốt đóng phiên nguyên tử:** Chỉ khi truy vấn `where('sessionId', '==', sessionB.id)` (khác `CANCELLED`) trả về `0` bản ghi, client mới chạy `runTransaction` cuối cùng để cập nhật `sessions/{sessionA}`, đóng `sessions/{sessionB}` (`status: 'closed'`, `mergedIntoSessionId: sessionA.id`, `pendingMerge: null`, `redirectInfo`), và reset `tables/B` kèm xoay vòng `qrToken`.
+       3. **Khôi phục trên giao diện `/staff/tables`:** Nếu mạng gián đoạn hoặc trình duyệt bị đóng giữa Pha 1, màn hình `/staff/tables` phát hiện `session.pendingMerge != null` và hiển thị cảnh báo *"Bàn đang gộp dở — Nhấn Tiếp tục gộp"* để chạy tiếp Pha 1 -> Pha 2 từ đúng điểm dừng mà không mất hoặc trùng đơn. (Cơ chế truy vấn theo điều kiện còn lại trước khi đóng phiên cũng được áp dụng tương tự cho chuyển bàn và đóng phiên vượt `> 400` đơn).
   3. **Tự động chuyển hướng phía Khách B:** Listener `sessions/{sessionB}` phát hiện `session.mergedIntoSessionId != null && session.redirectInfo != null` -> tự động chuyển hướng sang `/order/A?token={targetToken}` và nối vào `sessions/{sessionA}` mà không báo lỗi QR hết hạn và không hiện popup đánh giá nhầm.
 
 #### 6. Tách hóa đơn (Split Bill), In hóa đơn, Thanh toán & Xoay vòng Token (`FR-CASH-01..05`, `BR-07`, `BR-08`)
@@ -1032,7 +1040,7 @@ sequenceDiagram
     2. Chuyển toàn bộ đơn hợp lệ (`status !== 'CANCELLED'`) của phiên sang `status: 'PAID'` **ngay trong Transaction** (khi tổng doc `<= 450`; chia lô `writeBatch` chỉ khi `> 400` docs).
     3. Nếu có `appliedPromoId`, tăng `promotions/{appliedPromoId}.usedCount` thêm `1` (Rules kiểm tra `isActive`, `validFrom..validTo` và `usageLimit`).
     4. Cập nhật `sessions/{sessionId}`: `status: 'closed'`, `closedAt: serverTimestamp()`, `subtotal`, `discount`, `totalAmount`, `paymentMethod`, `cashReceived`, `changeAmount`, `redirectInfo: null`.
-    5. Sinh `newQrToken` ngẫu nhiên, cập nhật `tables/{tableId}` về `status: 'empty'`, `currentSessionId: null`, `qrTokenHash: sha256Base64(newQrToken)`, `lastServiceCallAt: null`, `lastServiceCallType: null`; ghi `tables/{tableId}/secrets/qr` với `qrToken: newQrToken`.
+    5. Sinh `newQrToken` ngẫu nhiên, cập nhật `tables/{tableId}` về `status: 'empty'`, `currentSessionId: null`, `qrTokenHash: sha256HexLower(newQrToken)`, `lastServiceCallAt: null`, `lastServiceCallType: null`; ghi `tables/{tableId}/secrets/qr` với `qrToken: newQrToken`.
   - Mọi yêu cầu ghi muộn từ điện thoại khách sau thời điểm này bị chặn hoàn toàn bởi Firestore Security Rules (`session.status != 'active'`).
 
 #### 7. Cooldown 60 giây khi Gọi hỗ trợ / Yêu cầu thanh toán (`FR-CUST-06`, `BR-06`)
@@ -1118,7 +1126,7 @@ Mọi yêu cầu gợi ý món ăn từ Trợ lý AI đi qua duy nhất 1 endpoi
    - Toàn bộ chuỗi người dùng và dữ liệu thực đơn (`name`, `description`) được loại bỏ ký tự điều khiển và ký tự phân tách markdown/prompt trước khi đưa vào khối JSON có cấu trúc tách biệt khỏi System Prompt.
 3. **Timeout & Giới hạn chi phí:**
    - Phía Serverless Function đặt `AbortController` timeout tối đa `7000ms` và tham số `max_tokens: 450` khi gọi nhà cung cấp LLM.
-   - Giới hạn tần suất nhẹ theo IP (in-memory sliding window tối đa `15` requests/phút/IP trên warm instance) và giới hạn payload `<= 32KB`.
+   - **Giới hạn tần suất phân tán (Distributed Rate Limit):** Sử dụng **Upstash Redis** (`@upstash/ratelimit` với thuật toán sliding window tối đa `15` requests/phút/IP qua REST API, tương thích cả Vercel Functions và Netlify Functions) để trạng thái giới hạn không bị đặt lại khi serverless cold start hoặc mở rộng nhiều instance song song; giới hạn kích thước payload `<= 32KB`. Ở môi trường phát triển cục bộ khi chưa cấu hình `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`, tự động fallback về bộ đếm in-memory best-effort và ghi log cảnh báo.
    - Phía Client (`aiService.js`) đặt `AbortController` timeout cứng **`8000ms`**.
 4. **Hậu kiểm tất định kết quả AI (Deterministic Post-Validation):**
    - Mọi phản hồi `"source": "ai"` phải đi qua bước hậu kiểm tất định tại proxy và client: loại bỏ mọi `itemId` không tồn tại trong `availableMenu` (`isAvailable === true`), chứa từ khóa dị ứng trong `allergies`, hoặc có `basePrice > maxBudget` (khi `maxBudget > 0`).
@@ -1145,7 +1153,8 @@ Mọi yêu cầu gợi ý món ăn từ Trợ lý AI đi qua duy nhất 1 endpoi
   ```
 - **Cơ chế Kiểm tra Cấu hình & Fallback (`vietqrService.js`):**
   1. **Kiểm tra cấu hình thiếu:** Nếu `bankBin` hoặc `bankAccountNo` rỗng/không hợp lệ trước khi mở modal VietQR, POS khóa tùy chọn VietQR, hiển thị thông báo rõ ràng hướng dẫn Admin cấu hình tại `/admin/settings` và cho phép Thu ngân thu Tiền mặt bình thường.
-  2. **Fallback tải ảnh lỗi (`onError`) & Timeout `3500ms`:** Component ảnh VietQR gắn đồng thời bộ đếm timeout **`3500ms`** và sự kiện `onError`. Nếu dịch vụ `img.vietqr.io` không phản hồi trong `3.5s` hoặc trả lỗi HTTP/mạng, giao diện tự động chuyển ngay sang render mã QR cục bộ bằng `qrcode.react` (`QRCodeSVG`) chứa chuỗi payload chuẩn **EMVCo VietQR (CRC-16/CCITT-FALSE)** tự dựng từ `bankBin`, `bankAccountNo`, `totalAmount` và `memo` ngay trên trình duyệt, kèm hiển thị thông tin số tài khoản/số tiền/nội dung để khách chuyển khoản thủ công hoặc quét trực tiếp không bị gián đoạn thanh toán.
+  2. **Fallback tải ảnh lỗi (`onError`) & Timeout `3500ms`:** Component ảnh VietQR gắn đồng thời bộ đếm timeout **`3500ms`** và sự kiện `onError`. Nếu dịch vụ `img.vietqr.io` không phản hồi trong `3.5s` hoặc trả lỗi HTTP/mạng, giao diện tự động chuyển ngay sang render mã QR cục bộ bằng `qrcode.react` (`QRCodeSVG`) chứa chuỗi payload chuẩn **EMVCo VietQR (CRC-16/CCITT-FALSE, đa thức `0x1021`, giá trị khởi tạo `0xFFFF`, không reflect)** tự dựng từ `bankBin`, `bankAccountNo`, `totalAmount` và `memo` ngay trên trình duyệt, kèm hiển thị thông tin số tài khoản/số tiền/nội dung để khách chuyển khoản thủ công hoặc quét trực tiếp không bị gián đoạn thanh toán.
+  3. **Kiểm chứng bắt buộc đối với bộ sinh EMVCo CRC-16:** Do sai lệch dù chỉ 1 byte độ dài TLV hoặc sai mã kiểm tra CRC-16 sẽ khiến ứng dụng ngân hàng từ chối quét, hàm dựng chuỗi EMVCo và tính `CRC-16/CCITT-FALSE` trong `vietqrService.js` **bắt buộc có bộ Unit Test đối chiếu với dữ liệu mẫu (test vector) chuẩn Napas / VietQR** (so khớp từng trường TLV và 4 ký tự mã CRC cuối) và được kiểm thử quét thực tế trên tối thiểu 2 ứng dụng ngân hàng trước khi triển khai production (xem Mục 9.1 & 9.2).
 
 ---
 
@@ -1205,28 +1214,32 @@ Mọi yêu cầu gợi ý món ăn từ Trợ lý AI đi qua duy nhất 1 endpoi
 | **E2E-06** | Tách bill động khi khách gọi thêm đợt muộn + VietQR + Print | `cashier`, `guest1` | Thu ngân đang tách bill gặp đơn mới -> POS cập nhật `remainingBalance`; VietQR sinh đúng số tiền & memo; `@media print` hiển thị đúng; Đóng phiên chuyển `PAID`, bàn `empty`, quét QR cũ bị chặn |
 | **E2E-07** | Cooldown 60s & Đánh giá sau thanh toán | `guest1`, `staff` | Bấm Gọi nhân viên lần 2 trong `< 60s` bị chặn cả ở UI và Firestore Rules; Đánh giá chỉ mở sau `PAID` & không bị gộp, cập nhật đúng `ratingAvg` |
 | **E2E-08** | Xâm nhập Security Rules trái phép (`NFR-03`) | `guest1` (Firebase client SDK) | Thử sửa `unitPrice`, `status: 'PAID'`, đọc `users`, đọc `store_config`, đọc `tables/{id}/secrets/qr` -> tất cả trả về `PERMISSION_DENIED` |
-| **E2E-09** | Trợ lý AI fallback & Mất mạng cục bộ | `guest1`, `kitchen` | Chặn endpoint `/api/ai-assistant` hoặc timeout > 8s -> AI Fallback trả gợi ý hợp lệ không treo đặt món; ngắt mạng -> hiện banner offline, có mạng lại tự đồng bộ |
+| **E2E-09** | Trợ lý AI fallback, Rate Limit phân tán & Mất mạng cục bộ | `guest1`, `kitchen` | Chặn endpoint `/api/ai-assistant` hoặc timeout > 8s -> AI Fallback trả gợi ý hợp lệ không treo đặt món; gửi quá `15` req/phút/IP (kể cả qua cold start) trả `429` từ Upstash Redis; ngắt mạng -> hiện banner offline, có mạng lại tự đồng bộ |
+| **EMU-01** | Kiểm thử Firestore Rules biên 10 lượt `get()` & SHA-256 Hex trên Emulator | Firestore Emulator (`@firebase/rules-unit-testing`) | Tạo đơn `orders` với tối đa `5` món khác nhau thành công (không vượt giới hạn 10 lượt đọc của engine), gửi `6` món bị từ chối; xác nhận `sha256HexLower(token)` từ Web Crypto khớp tuyệt đối với `hashing.sha256(token.toUtf8()).toHexString().lower()` trên Rules |
+| **UNIT-01** | Kiểm thử EMVCo VietQR TLV & CRC-16/CCITT-FALSE | Unit Test Runner (Vitest / Node test) + 2 App Ngân hàng | Toàn bộ test vector chuẩn Napas/VietQR (nhiều `bankBin`, có/không có `amount`, `memo` tiếng Việt đã chuẩn hóa ASCII) khớp chính xác chuỗi payload và 4 ký tự mã CRC-16; quét QR fallback thành công trên ít nhất 2 app ngân hàng |
 
-### 9.2. Cổng Kiểm soát Chất lượng Mã nguồn (`NFR-08`)
-Trước khi hợp nhất mã nguồn vào nhánh `dev` hoặc `main`, mọi thay đổi phải vượt qua đầy đủ các kiểm tra tại gốc dự án:
+### 9.2. Cổng Kiểm soát Chất lượng Mã nguồn & CI/CD (`NFR-08`)
+Trước khi hợp nhất mã nguồn vào nhánh `dev` hoặc `main` (chạy cục bộ và tự động hóa qua GitHub Actions CI khi mở PR), mọi thay đổi phải vượt qua đầy đủ các bước kiểm soát sau:
 1. Kiểm tra tuân thủ cấu trúc phân hệ trong `AGENTS.md` (không xung đột file chéo phân hệ).
 2. Chạy kiểm tra tĩnh `oxlint`:
    ```bash
    npm run lint
    ```
    Yêu cầu: `0` errors, `0` warnings.
-3. Chạy đóng gói production Vite:
+3. Chạy bộ Unit Test (`UNIT-01` cho EMVCo VietQR CRC-16, chuẩn hóa ASCII, tính giá/split bill) và kiểm thử Firestore Rules trên **Firestore Emulator** (`EMU-01`, `E2E-08`) khi có thay đổi liên quan đến `vietqrService`, `firestore.rules` hoặc logic tính tiền.
+4. Chạy đóng gói production Vite:
    ```bash
    npm run build
    ```
-   Yêu cầu: Build thành công không lỗi, không chứa `AI_API_KEY` trong thư mục `dist/`.
+   Yêu cầu: Build thành công không lỗi, không chứa `AI_API_KEY` hay `UPSTASH_REDIS_REST_TOKEN` trong thư mục `dist/`.
+5. **Triển khai tự động (CD):** Kết nối GitHub với Vercel/Netlify để tự động tạo Preview Deployment cho mỗi PR vào `dev` và triển khai Production khi hợp nhất vào `main`.
 
 ### 9.3. Danh mục Sẵn sàng Triển khai Production (Deployment Checklist)
 
 | Hạng mục | Cấu hình / Thao tác bắt buộc | Môi trường |
 | :--- | :--- | :--- |
-| **1. Biến môi trường Client (`VITE_*`)** | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_REALTIME_MODE=firestore`, `VITE_AI_PROXY_URL=/api/ai-assistant`, `VITE_STORE_NAME` | Vercel / Netlify Project Settings |
-| **2. Biến môi trường Server (Bí mật)** | `AI_API_KEY`, `AI_MODEL`, `AI_PROVIDER_URL`, `ALLOWED_ORIGIN=https://<production-domain>` (**tuyệt đối không có tiền tố `VITE_`**) | Vercel / Netlify Environment Variables (Server-side only) |
+| **1. Biến môi trường Client (`VITE_*`)** | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_REALTIME_MODE=firestore`, `VITE_AI_PROXY_URL=/api/ai-assistant`, `VITE_STORE_NAME` *(lưu ý vận hành: `guest` không đọc `store_config`, nên khi Admin đổi tên quán ở `/admin/settings`, cần cập nhật lại `VITE_STORE_NAME` và redeploy để phía Khách hiển thị tên quán mới)* | Vercel / Netlify Project Settings |
+| **2. Biến môi trường Server (Bí mật)** | `AI_API_KEY`, `AI_MODEL`, `AI_PROVIDER_URL`, `ALLOWED_ORIGIN=https://<production-domain>`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (**tuyệt đối không có tiền tố `VITE_`**) | Vercel / Netlify Environment Variables (Server-side only) |
 | **3. Firebase Authentication** | Bật đồng thời nhà cung cấp **Email/Password** (cho nhân sự) và **Anonymous** (cho khách hàng quét QR); thêm domain production vào *Authorized domains* | Firebase Console |
 | **4. Firestore Security Rules & Indexes** | Triển khai `firestore.rules` (khớp Mục 4.2) và `firestore.indexes.json` (khớp Mục 3.2); xác minh trạng thái `Enabled` cho tất cả 11 composite indexes trước khi mở vận hành | Firebase CLI (`firebase deploy --only firestore`) |
 | **5. Dữ liệu khởi tạo (Seed Production)** | Tạo tài khoản `admin` đầu tiên qua Firebase Auth + `users/{uid}` (`role: 'admin', isActive: true`); cấu hình `store_config/default` (thông tin quán & VietQR); tạo danh sách `tables` kèm `secrets/qr` và `menu_items` | Firebase Console / Trang `/admin/*` |
