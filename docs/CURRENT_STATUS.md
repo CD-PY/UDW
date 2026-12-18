@@ -1,27 +1,19 @@
 # Trạng thái hiện tại của dự án (Current Status)
 
-> **LƯU Ý:** Tài liệu này hiện tại chỉ là bản **demo / nháp khung**, chưa chính thức và không phải nội dung thật của dự án.
+**Cập nhật lần cuối:** 2026-12-18  
+**Hạn hoàn thành dự án:** `19/01/2027`
 
-**Cập nhật lần cuối:** 2026-12-10
+## 1. Hạ tầng & Tài liệu đã hoàn thành
+- [x] Khởi tạo Git (`https://github.com/CD-PY/UDW.git`), thiết lập nhánh `main` và `dev`.
+- [x] Khởi tạo Vite + ReactJS + Tailwind CSS v4 + React Router DOM + Zustand + Lucide React + `qrcode.react` + `recharts` + `react-hot-toast`.
+- [x] Hợp nhất đặc tả **SRS V1.1** (`UDW_SRS_V1_1.docx`) và đồng bộ `docs/SRS.md`, `docs/BUSINESS_RULES.md`, `docs/DATA_CONTRACT.md`, `docs/MASTER_PLAN.md`, `AGENTS.md`.
+- [x] Đóng băng Schema 6 collection Firestore & enum `UPPER_SNAKE`.
 
-## 1. Hạ tầng & Cấu hình đã hoàn thành
-- [x] Khởi tạo Git và kết nối remote `https://github.com/CD-PY/UDW.git`.
-- [x] Thiết lập nhánh `main` và nhánh `dev`.
-- [x] Khởi tạo dự án Vite + ReactJS (JavaScript).
-- [x] Cài đặt thư viện: `react-router-dom`, `zustand`, `lucide-react`, `qrcode.react`, `recharts`, `react-hot-toast`.
-- [x] Cấu hình Tailwind CSS v4 (`@tailwindcss/vite`).
-- [x] Thiết lập cấu trúc thư mục tách biệt theo phân hệ trong `src/` và bộ tài liệu khung trong `docs/`.
+## 2. Trạng thái Code (Starter Skeleton)
+- **Shared (`api/`, `components/`, `data/`, `store/`, `routes/`):** Đang ở mức starter mock (`BroadcastChannel`, `mockData.js` bản 3 role cũ); cần nâng cấp lên Firebase SDK + 5 role & schema V1.1.
+- **Các phân hệ Pages (`auth/`, `customer/`, `kitchen/`, `staff/`, `admin/`):** Có khung starter UI ban đầu; chưa nối Firestore và chưa có `/cashier`, `/admin/users`, `/admin/promotions`, `/admin/settings`.
 
-## 2. Tiến độ các phân hệ (Starter / Skeleton)
-- **Shared (`api/`, `components/`, `data/`, `store/`, `routes/`):** Đã có khung chuẩn và dữ liệu mock ban đầu.
-- **Auth (`pages/auth/LoginPage.jsx`):** Đã có đăng nhập mẫu với 3 tài khoản (`admin`, `staff`, `kitchen`).
-- **Customer (`pages/customer/`):** Đã có khung giao diện menu, giỏ hàng và trang theo dõi trạng thái đơn.
-- **Kitchen (`pages/kitchen/KitchenKDSPage.jsx`):** Đã có khung KDS nhận và chuyển trạng thái đơn.
-- **Staff (`pages/staff/TableMapPOSPage.jsx`):** Đã có khung sơ đồ bàn và modal thanh toán.
-- **Admin (`pages/admin/`):** Đã có khung Dashboard (`recharts`), Menu Manager và QR Table Manager (`qrcode.react`).
-
-## 3. Việc cần làm tiếp theo
-- [ ] Thành viên 1: Hoàn thiện UI/UX phân hệ Khách hàng (chi tiết món, ghi chú món, tìm kiếm, đồng bộ realtime `BroadcastChannel` trên `OrderStatusPage`).
-- [ ] Thành viên 2: Hoàn thiện phân hệ Bếp (KDS) & Thu ngân (POS) (lắng nghe `realtimeService`, tách hóa đơn, đổi trạng thái bàn).
-- [ ] Thành viên 3: Hoàn thiện phân hệ Admin (CRUD thực đơn, CRUD bàn & tải/in QR code, lọc thống kê doanh thu).
-
+## 3. Việc cần làm tiếp theo (Theo Master Plan GĐ1)
+- [ ] **Châu Tuấn Kiệt:** Thiết lập Firebase project, Firestore Security Rules, seed data, nâng cấp `DATA_CONTRACT` / `src/data/mockData.js` & `src/api/` theo chuẩn V1.1.
+- [ ] **Nguyễn Văn Hiếu:** Nâng cấp `/login` & `ProtectedRoute` cho 5 vai trò (`STAFF`, `KITCHEN`, `CASHIER`, `ADMIN`), xây dựng `/admin/users` và `/admin/menu` (CRUD + bật/tắt hết món).
+- [ ] **Trần Nhật Tân:** Xây dựng luồng Quét QR & Phiên bàn (`/order/:tableId?token=...`), thực đơn Mobile-first với Modal tùy chỉnh món và luồng Gọi món trực tiếp kèm **Undo 5s**.
