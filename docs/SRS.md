@@ -1,6 +1,7 @@
-# Software Requirements Specification (SRS V1.1 — Hợp nhất)
+# Software Requirements Specification (SRS V1.1.1 — Hợp nhất)
 **Dự án:** Hệ thống Gọi món qua mã QR tại bàn cho Quán Cà phê / Nhà hàng  
-**Nguồn chuẩn:** Hợp nhất từ `UDW_SRS_V1_1.docx` và `HKT - MASTER PLAN.xlsx`  
+**Ngày cập nhật:** `19/12/2026` *(Cập nhật KDS cấu hình linh hoạt theo quy mô quán)*  
+**Nguồn chuẩn:** Hợp nhất từ `UDW_SRS_V1_1_1.docx` và `HKT - MASTER PLAN.xlsx`  
 **Tech Stack:** Vite + ReactJS (JavaScript) + Tailwind CSS v4 + React Router DOM + Zustand + Firebase (Firestore + Auth) + `qrcode.react` + `recharts` + `react-hot-toast`
 
 ---
@@ -11,9 +12,9 @@
 | :--- | :--- | :--- | :--- | :--- |
 | Khách hàng | `CUSTOMER` (logic) | Ẩn danh (`Anonymous Auth`), không có hồ sơ `users` | `/order/:tableId?token=...`, `/order/:tableId/status` | Quét QR, xem menu, gọi món (Undo 5s), hủy món `PENDING` của mình, theo dõi đơn, gọi nhân viên, yêu cầu thanh toán. |
 | Phục vụ | `STAFF` | Email / Mật khẩu | `/staff/tables` | Sơ đồ bàn 4 màu, duyệt/từ chối đơn đầu phiên, xử lý yêu cầu hỗ trợ, đánh dấu `SERVED`, chuyển/gộp bàn. |
-| Bếp / Bar | `KITCHEN` | Email / Mật khẩu | `/kitchen` | Màn hình KDS theo FIFO, đổi trạng thái 1 chạm, bảng gom mẻ, báo hết món, hủy món kèm lý do. |
+| Bếp / Bar | `KITCHEN` | Email / Mật khẩu | `/kitchen` | KDS cấu hình linh hoạt theo quy mô quán (FIFO, 1 hoặc 2 chạm, lọc trạm, gom mẻ, cảnh báo thời gian chờ), báo hết món, hoàn tác (Undo) mục Vừa xong, hủy món kèm lý do. |
 | Thu ngân | `CASHIER` | Email / Mật khẩu | `/cashier` | Hóa đơn tổng theo phiên, tách bill, áp voucher, thu tiền mặt/VietQR động, in hóa đơn, đóng phiên. |
-| Quản lý / Admin | `ADMIN` | Email / Mật khẩu | `/admin/*` | Kế thừa quyền `STAFF`, `KITCHEN`, `CASHIER`; CRUD thực đơn, bàn/QR, cấu hình quán, tài khoản nhân viên, voucher, báo cáo. |
+| Quản lý / Admin | `ADMIN` | Email / Mật khẩu | `/admin/*` | Kế thừa quyền `STAFF`, `KITCHEN`, `CASHIER`; CRUD thực đơn, bàn/QR, cấu hình quán & chế độ KDS, tài khoản nhân viên, voucher, báo cáo. |
 
 ---
 
@@ -29,9 +30,14 @@
 | **FR-06** | Gọi món trực tiếp (không giỏ hàng), thanh **Undo 5 giây** (chưa ghi Firestore trong 5s), tạo đợt mới với `batchNumber` tăng dần trong transaction, kiểm tra `isAvailable` lúc ghi. | **M** | 7 |
 | **FR-07** | Theo dõi đơn live, hủy món `PENDING` của chính mình, hiển thị lý do nếu bị Bếp/Admin hủy, nút Gọi nhân viên & Yêu cầu thanh toán có cooldown 60s (`/order/:tableId/status`). | **M** | 10 |
 | **FR-08** | Sơ đồ bàn 4 màu (`/staff/tables`), lọc khu vực, duyệt/từ chối đơn đầu phiên, xử lý yêu cầu hỗ trợ, đánh dấu `SERVED`, chuyển/gộp bàn, cảnh báo phiên treo. | **M** | 11 |
-| **FR-09** | Màn hình Bếp KDS (`/kitchen`): phiếu FIFO, nút "Bật âm thanh" báo đơn mới, đổi trạng thái 1 chạm (`CONFIRMED` → `PREPARING` → `READY`) trong transaction, báo hết món, hủy món kèm lý do, bảng gom mẻ. | **M** | 12 |
+| **FR-09** | Màn hình điều phối bếp KDS (`/kitchen`) — dùng chung 1 màn hình & 1 luồng Firestore duy nhất, đọc cấu hình từ `store_config/public.kitchenConfig` để ẩn/hiện tính năng theo quy mô quán. | **M** | 12 |
+| **FR-09.1** | Phần luôn bật (mọi quy mô): phiếu món FIFO theo thời gian đợt, nổi bật số bàn, tên món, size, đường/đá, topping, ghi chú; âm báo đơn mới (nút "Bật âm thanh"). | **M** | 12 |
+| **FR-09.2** | Chế độ thao tác linh hoạt (`kitchenConfig.touchMode`): `ONE_TAP` (1 chạm `CONFIRMED` → `READY`) hoặc `TWO_TAP` (2 chạm `CONFIRMED` → `PREPARING` → `READY`), chạy trong transaction. | **M** | 12 |
+| **FR-09.3** | Phần an toàn luôn bật: báo hết món (`isAvailable = false`), hủy món kèm lý do (`BR-04`), mục **Vừa xong** có nút **Hoàn tác (Undo)** kéo `READY` ngược về `PREPARING` (hoặc `CONFIRMED` nếu `ONE_TAP`) khi chưa `SERVED`. | **M** | 12 |
+| **FR-09.4** | Bộ lọc trạm & gom mẻ bật/tắt linh hoạt: `kitchenConfig.enableStations = true` hiện lọc `Tất cả \| Quầy nước \| Bếp nóng` (theo `menu_items.station` hoặc danh mục); `kitchenConfig.enableBatching = true` hiện bảng gom mẻ (`menuItemId + size` đang `CONFIRMED`/`PREPARING`). | **M** | 12 |
+| **FR-09.5** | Cảnh báo thời gian chờ linh hoạt: đồng hồ phiếu tự đổi màu cam khi vượt `kitchenConfig.warnMinutes` (mặc định `5` phút) và đỏ khi vượt `kitchenConfig.criticalMinutes` (mặc định `7` phút). | **M** | 12 |
 | **FR-10** | Thu ngân & Thanh toán (`/cashier`): hóa đơn theo phiên, tách bill (chia đều / theo món), tiền mặt & VietQR động (kèm fallback thông tin chuyển khoản thủ công), in hóa đơn (`window.print`), đóng phiên & xoay token bàn. | **M** | 13 |
-| **FR-11** | Quản trị thực đơn (`/admin/menu`), bàn & QR (`/admin/tables` — `qrcode.react`, không xóa bàn `OCCUPIED`), cấu hình quán & VietQR (`/admin/settings`). | **M** | 4, 9 |
+| **FR-11** | Quản trị thực đơn (`/admin/menu` — kèm gán trạm chế biến `station: DRINK \| KITCHEN`), bàn & QR (`/admin/tables` — `qrcode.react`, không xóa bàn `OCCUPIED`), cấu hình quán, VietQR & khối `kitchenConfig` (`/admin/settings`). | **M** | 4, 9 |
 | **FR-12.1** | Dashboard báo cáo doanh thu & thống kê vận hành (`Recharts`) tại `/admin/dashboard`. | **S** | 14 |
 | **FR-12.2** | Quản lý Voucher & Combo tại `/admin/promotions` và áp mã tại Thu ngân. | **S** | 15 |
 | **FR-12.3** | Đánh giá món 1–5 sao sau khi phiên `CLOSED` (`reviews` collection). | **C** | 16 |
@@ -49,11 +55,11 @@
 | `/order/:tableId/status` | Theo dõi đơn theo đợt, hủy món, gọi hỗ trợ/thanh toán | `CUSTOMER` (cùng phiên) |
 | `/login` | Đăng nhập nội bộ, tự chuyển trang theo vai trò | Công khai |
 | `/staff/tables` | Sơ đồ bàn 4 màu, duyệt đơn đầu, hỗ trợ, chuyển/gộp bàn | `STAFF`, `ADMIN` |
-| `/kitchen` | KDS FIFO, gom mẻ, báo hết món, hủy món | `KITCHEN`, `ADMIN` |
+| `/kitchen` | KDS cấu hình linh hoạt (FIFO, 1/2 chạm, lọc trạm, gom mẻ, đồng hồ cam/đỏ, báo hết món, mục Vừa xong có Undo) | `KITCHEN`, `ADMIN` |
 | `/cashier` | Hóa đơn phiên, tách bill, VietQR, in hóa đơn, đóng phiên | `CASHIER`, `ADMIN` |
 | `/admin/dashboard` | Báo cáo doanh thu & thống kê (`Recharts`) | `ADMIN` |
-| `/admin/menu` | CRUD thực đơn, bật/tắt hết món | `ADMIN` |
+| `/admin/menu` | CRUD thực đơn, gán trạm chế biến, bật/tắt hết món | `ADMIN` |
 | `/admin/tables` | Quản lý bàn, sinh & in mã QR | `ADMIN` |
 | `/admin/users` | Tạo, đổi vai trò, khóa/mở tài khoản nhân viên | `ADMIN` |
 | `/admin/promotions` | Voucher & combo | `ADMIN` |
-| `/admin/settings` | Thông tin quán, VietQR, cooldown, cảnh báo phiên treo | `ADMIN` |
+| `/admin/settings` | Thông tin quán, VietQR, cooldown, cảnh báo phiên treo, công tắc cấu hình KDS bếp | `ADMIN` |

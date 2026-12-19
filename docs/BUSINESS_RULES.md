@@ -17,8 +17,9 @@
   - `unitPrice` là giá một phần (đã gồm size và topping) được chốt tại thời điểm gửi; đổi giá menu sau đó không ảnh hưởng đơn cũ.
 
 - **BR-03 (Vòng đời món):**
-  - `PENDING` → `CONFIRMED` → `PREPARING` → `READY` → `SERVED` → `PAID`, hoặc `CANCELLED`.
-  - Không chuyển ngược trạng thái; trường hợp sửa sai do `ADMIN` thực hiện bằng cách hủy và gọi lại.
+  - `PENDING` → `CONFIRMED` → `PREPARING` → `READY` → `SERVED` → `PAID`, hoặc `CANCELLED` (khi bật chế độ KDS 1 chạm `touchMode = ONE_TAP`, có thể đi thẳng `CONFIRMED` → `READY`).
+  - Ngoại lệ hoàn tác duy nhất: `KITCHEN` hoặc `ADMIN` được kéo món ở mục **Vừa xong** từ `READY` về `PREPARING` (hoặc `CONFIRMED` ở chế độ `ONE_TAP`) khi Phục vụ chưa đánh dấu `SERVED`.
+  - Ngoài ngoại lệ trên, không chuyển ngược trạng thái; trường hợp sửa sai do `ADMIN` thực hiện bằng cách hủy và gọi lại.
 
 - **BR-04 (Chính sách hủy món):**
   - `CUSTOMER` chỉ tự hủy món của chính mình (`createdByUid`) khi còn `PENDING`.

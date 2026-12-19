@@ -53,6 +53,16 @@ export const DISCOUNT_TYPE = {
   PERCENT: 'PERCENT',
   AMOUNT: 'AMOUNT',
 };
+
+export const KDS_TOUCH_MODE = {
+  ONE_TAP: 'ONE_TAP',
+  TWO_TAP: 'TWO_TAP',
+};
+
+export const KITCHEN_STATION = {
+  DRINK: 'DRINK',
+  KITCHEN: 'KITCHEN',
+};
 ```
 
 ---
@@ -103,6 +113,7 @@ export const DISCOUNT_TYPE = {
 | Trường | Kiểu | Ghi chú |
 | :--- | :--- | :--- |
 | `id` (khóa), `categoryId`, `name`, `description`, `image` | `string` | `image` là URL |
+| `station` | `KitchenStation` | `DRINK` \| `KITCHEN`; dùng khi bật lọc trạm KDS (bỏ trống sẽ suy ra từ danh mục) |
 | `price` | `number` | Giá gốc; size cộng thêm qua `sizes[].extraPrice` |
 | `isAvailable`, `isBestSeller`, `isNew`, `isCombo` | `boolean` | `isAvailable` khóa/mở món real-time |
 | `sizes` | `Array<{ name, extraPrice }>` | Tùy chọn kích cỡ |
@@ -120,5 +131,5 @@ export const DISCOUNT_TYPE = {
 | `createdAt` | `timestamp` | Ngày tạo |
 
 ### 2.6. `store_config` (2 tài liệu: `public` và `private`)
-- **`store_config/public`** *(đọc: mọi người; ghi: `ADMIN`)*: `storeName`, `address`, `phone`, `categories: [{ id, name, sortOrder }]`, `serviceCooldownSeconds` (mặc định `60`), `idleWarningMinutes` (mặc định `120`).
+- **`store_config/public`** *(đọc: mọi người; ghi: `ADMIN`)*: `storeName`, `address`, `phone`, `categories: [{ id, name, sortOrder }]`, `serviceCooldownSeconds` (mặc định `60`), `idleWarningMinutes` (mặc định `120`), `kitchenConfig: { touchMode: 'TWO_TAP' | 'ONE_TAP', enableStations: boolean, enableBatching: boolean, warnMinutes: 5, criticalMinutes: 7 }`.
 - **`store_config/private`** *(đọc: `CASHIER`, `ADMIN`; ghi: `ADMIN`)*: `bankId`, `accountNo`, `accountName`, `vietQrTemplate`, `vouchers: [{ code, discountType, discountValue, minOrder, expiresAt, isActive }]`.
