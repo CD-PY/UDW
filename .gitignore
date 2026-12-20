@@ -23,5 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local-only master plan Excel file
+# Local-only master plan & reference office files
 docs/HKT - MASTER PLAN DỰ ÁN - 2026.xlsx
+docs/*.xlsx
+docs/*.docx

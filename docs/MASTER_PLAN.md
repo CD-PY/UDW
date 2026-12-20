@@ -1,50 +1,54 @@
-# MASTER PLAN DỰ ÁN - 2026 (Bản chốt chính thức)
+# MASTER PLAN DỰ ÁN - 2026 (Hợp nhất theo SRS V1.1)
 **Đề tài:** Hệ thống Gọi món qua mã QR tại bàn cho Quán Cà phê / Nhà hàng  
-**Nguồn:** Sheet `TỔNG THỂ DỰ ÁN` — `HKT - MASTER PLAN DỰ ÁN - 2026.xlsx`  
-**Thành viên nhóm:** Châu Tuấn Kiệt, Trần Nhật Tân, Nguyễn Văn Hiếu  
-**Tổng khối lượng:** 14 đầu việc | 204 giờ | Timeline: `9/12 - 30/12`
+**Nguồn:** `HKT - MASTER PLAN.xlsx` & `UDW_SRS_V1_1.docx`  
+**Thành viên nhóm:** Châu Tuấn Kiệt, Nguyễn Văn Hiếu, Trần Nhật Tân  
+**Tổng khối lượng:** 19 đầu việc (228 giờ) | **Timeline tổng thể:** `09/12/2026 - 19/01/2027` *(gia hạn đến 19/01/2027)*
 
 ---
 
 ## Ghi chú Công nghệ & Môi trường phát triển
-
 - **Ngôn ngữ lập trình:** JavaScript (ES6+), HTML5, CSS3 (không sử dụng TypeScript).
-- **Framework & Thư viện:** ReactJS (khởi tạo bằng Vite), Tailwind CSS v4, React Router DOM (định tuyến & phân quyền), Zustand (quản lý trạng thái), Lucide React (biểu tượng), `qrcode.react` (sinh mã QR bàn), Recharts (biểu đồ doanh thu), `react-hot-toast` (thông báo & cơ chế Undo 5s).
-- **Đồng bộ Real-time:** Sử dụng `BroadcastChannel` mô phỏng đồng bộ đa tab tức thời (thiết kế sẵn lớp service để nâng cấp lên `Socket.io`/Firebase).
-- **Môi trường & Công cụ:** Node.js (LTS) + npm, ESLint kiểm soát lỗi code, trình duyệt Chrome/Edge (DevTools kiểm thử giao diện Mobile-first).
-- **Quản lý mã nguồn:** Git & GitHub ([github.com/CD-PY/UDW](https://github.com/CD-PY/UDW)) theo quy trình nhánh `main` → `dev` → `feat/*`.
+- **Framework & Thư viện:** ReactJS (Vite), Tailwind CSS v4, React Router DOM, Zustand, Lucide React, `qrcode.react`, Recharts, `react-hot-toast` (thông báo & Undo 5s).
+- **Backend & Đồng bộ Real-time:** Firebase (Firestore `onSnapshot` + Firebase Auth: Email/Password & Anonymous Auth); giữ `BroadcastChannel` qua cờ `VITE_USE_MOCK_REALTIME=true` làm chế độ dự phòng offline.
+- **Môi trường & Công cụ:** Node.js (LTS) + npm, `oxlint`, Chrome/Edge DevTools (Mobile-first 360–430px).
+- **Quản lý mã nguồn:** Git & GitHub ([github.com/CD-PY/UDW](https://github.com/CD-PY/UDW)) theo quy trình `main` → `dev` → `feat/*`.
 
 ---
 
-## Giai đoạn 1 (1.0): Khởi Tạo
+## Giai đoạn 1: Nền tảng, Phân quyền & Luồng Khách gọi món (`09/12 - 20/12`)
 
-| STT | Chức năng | Chi tiết | Mô tả | Thành viên | Thời gian (giờ) | Timeline | Tiến độ - Trạng thái |
-| :---: | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| 1 | Quản lý tài khoản & Phân quyền | Đăng nhập (Email/SĐT/Google), quên mật khẩu, quản lý hồ sơ, tạo tài khoản nhân viên, phân quyền (Khách hàng / Quản lý / Admin). | Cho phép chủ quán tạo tài khoản nhân viên, phân tách quyền truy cập giữa khách đặt món với bộ phận vận hành. | Châu Tuấn Kiệt | 12 | 9/12 - 9/12 | Đang xử lý |
-| 2 | Trang chủ & Khám phá thực đơn | Danh mục món ăn, bộ lọc (giá, loại món, bán chạy), thanh tìm kiếm theo từ khóa, danh sách món nổi bật / combo ưu đãi. | Giúp khách hàng duyệt thực đơn trực quan, tìm nhanh món ăn theo nhu cầu hoặc ngân sách. | Châu Tuấn Kiệt | 12 | 9/12 - 10/12 | Chờ Xác nhận |
-| 3 | Chi tiết món & Tùy chỉnh (Topping) | Hình ảnh, giá, mô tả nguyên liệu, chọn kích cỡ (Size), mức đường/đá, chọn thêm topping, ô ghi chú riêng cho bếp. | Cho phép cá nhân hóa từng món ăn trong cùng một đơn hàng và tự động cộng dồn giá theo tùy chọn đi kèm. | Trần Nhật Tân | 12 | 9/12 - 30/12 | Đang xử lý |
-| 4 | Đặt hàng & Thanh toán | Thanh toán đa phương thức. | Xử lý giao dịch thanh toán an toàn. | Nguyễn Văn Hiếu | 24 | 9/12 - 13/12 | Đã xử lý |
-| 5 | Theo dõi & Lịch sử đơn hàng | Xem lại đơn cũ. | Hỗ trợ hủy đơn khi chưa chế biến và tái đặt món chỉ với một thao tác. | Châu Tuấn Kiệt | 12 | 11/12 - 11/12 | Đang xử lý |
-| 6 | Quét QR & Phiên bàn (Table Session) | Kiểm tra bàn hợp lệ, tự động mở phiên mới hoặc tham gia chung phiên bàn đang có mà không cần đăng nhập. | Cho phép nhiều khách ngồi cùng một bàn quét QR đặt chung một hóa đơn và tự khóa phiên sau khi thanh toán xong. | Châu Tuấn Kiệt | 12 | 12/12 - 20/12 | Đang xử lý |
-
----
-
-## Giai đoạn 2 (2.0): Bổ sung
-
-| STT | Chức năng | Chi tiết | Mô tả | Thành viên | Thời gian (giờ) | Timeline | Tiến độ - Trạng thái |
-| :---: | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| 7 | Đánh giá, Hỏi đáp & Hỗ trợ khách hàng | Chấm điểm 1–5 sao, nút liên hệ nhanh. | Thu thập phản hồi chất lượng món ăn, hiển thị độ uy tín cho khách mới và hỗ trợ xử lý sự cố phục vụ tại bàn kịp thời. | Trần Nhật Tân | 12 | 14/12 - 20/12 | Chờ Xác nhận |
-| 8 | Điều phối bếp (KDS) & Báo cáo doanh thu | Màn hình hiển thị phiếu món cho bếp theo thứ tự ưu tiên, thống kê doanh thu theo ngày/tháng, top món bán chạy, tỷ lệ hủy đơn. | Tối ưu tốc độ ra món tại bếp giờ cao điểm và cung cấp biểu đồ trực quan giúp chủ quán theo dõi hiệu quả kinh doanh. | Nguyễn Văn Hiếu | 12 | 14/12 - 20/12 | Chờ Xác nhận |
-| 9 | Khuyến mãi, Voucher & Combo | Tạo mã giảm giá (% hoặc tiền mặt), điều kiện đơn tối thiểu, thiết lập Combo tiết kiệm và gợi ý món ăn kèm (Upsell). | Kích thích khách đặt thêm món theo nhóm/combo và tự động kiểm tra điều kiện áp dụng mã ưu đãi tại giỏ hàng. | Trần Nhật Tân | 12 | 14/12 - 20/12 | Chờ Xác nhận |
-| 10 | Đồng bộ Real-time | Tích hợp `BroadcastChannel` (hoặc `Socket.io`/Firebase) để bắn sự kiện tức thời khi có đơn mới, bếp đổi trạng thái món, báo hết hàng hoặc khách gọi tính tiền. | Đảm bảo màn hình Khách, Bếp (KDS) và Thu ngân tự động cập nhật dữ liệu ngay lập tức mà không cần tải lại trang. | Nguyễn Văn Hiếu | 12 | 14/12 - 17/12 | Chờ Xác nhận |
-| 11 | Sơ đồ bàn (Table Map) & Tạo mã QR | Hiển thị sơ đồ bàn theo màu trạng thái (Trống, Đang phục vụ, Gọi hỗ trợ, Chờ thanh toán), chuyển/gộp bàn, tự động tạo và tải mã QR cho từng bàn (`qrcode.react`), quản lý thực đơn (thêm/sửa/xóa món, cập nhật hết hàng). | Giúp nhân viên nắm bắt tình trạng quán trực quan và giúp chủ quán dễ dàng in mã QR đặt tại bàn. | Châu Tuấn Kiệt | 12 | 14/12 - 18/12 | Chờ Xác nhận |
+| STT | Nhóm | Chức năng | Thành viên | Thời gian (giờ) | Timeline | Trạng thái |
+| :---: | :--- | :--- | :--- | :---: | :---: | :--- |
+| 1 | Hệ thống chung | Khởi tạo dự án, Cấu trúc & Tài liệu chuẩn (`AGENTS.md`, `docs/`) | Châu Tuấn Kiệt | 12 | 09/12 - 15/12 | Đang xử lý |
+| 2 | Hệ thống chung | Backend Firebase, CSDL (6 collection) & Vòng đời đơn hàng + Security Rules | Châu Tuấn Kiệt | 12 | 16/12 - 18/12 | Đang xử lý |
+| 3 | Quản lý / Admin | Quản lý tài khoản & Phân quyền 5 Vai trò (`/login`, `/admin/users`) | Nguyễn Văn Hiếu | 12 | 16/12 - 18/12 | Đang xử lý |
+| 4 | Quản lý / Admin | Quản lý thực đơn (CRUD) & Bật/tắt hết món (`/admin/menu`) | Nguyễn Văn Hiếu | 12 | 18/12 - 20/12 | Chờ Xác nhận |
+| 5 | Khách hàng | Quét QR & Phiên bàn (`Table Session`, Anonymous Auth, chống đơn ảo) | Trần Nhật Tân | 12 | 16/12 - 18/12 | Chờ Xác nhận |
+| 6 | Khách hàng | Trang chủ, Khám phá thực đơn & Tùy chỉnh món (Size/Đường/Đá/Topping) | Trần Nhật Tân | 12 | 17/12 - 19/12 | Chờ Xác nhận |
+| 7 | Khách hàng | Gọi món trực tiếp (Undo 5s) & Gọi thêm đợt nối Firestore | Trần Nhật Tân | 12 | 18/12 - 20/12 | Chờ Xác nhận |
 
 ---
 
-## Giai đoạn 3 (3.0): Hoàn thiện
+## Giai đoạn 2: Đồng bộ Real-time & Vận hành nội bộ (`20/12 - 25/12`)
 
-| STT | Chức năng | Chi tiết | Mô tả | Thành viên | Thời gian (giờ) | Timeline | Tiến độ - Trạng thái |
-| :---: | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
-| 12 | Khách hàng thân thiết & Tích điểm | Tích điểm theo giá trị đơn hàng, phân hạng thành viên (Bạc/Vàng/Kim cương), đổi điểm lấy món miễn phí hoặc voucher. | Tăng tỷ lệ khách hàng quay lại đặt món định kỳ thông qua cơ chế tích lũy và đổi thưởng. | Châu Tuấn Kiệt | 12 | 21/12 - 30/12 | Chờ Xác nhận |
-| 13 | AI hỗ trợ gộp đơn thông minh | AI tạo link đặt đơn nhóm tại bàn tự động tách hóa đơn từng người; AI gợi ý gom các món giống nhau từ nhiều bàn để bếp nấu gộp mẻ giờ cao điểm. | Giảm chi phí giao hàng nhờ gom đơn trùng khu vực/thời gian, hỗ trợ nhóm văn phòng đặt chung nhanh chóng và giúp bếp nấu gộp mẻ hiệu quả. | Cả nhóm | 12 | 21/12 - 30/12 | Chờ Xác nhận |
-| 14 | Kiểm thử luồng & Xử lý ngoại lệ | Test thực tế các ca: nhiều người cùng quét 1 bàn, gọi thêm món nhiều đợt, bếp báo hết món đột ngột, hủy món khi chưa làm, hiển thị mobile. | Đảm bảo hệ thống chạy ổn định, không phát sinh lỗi nghiệp vụ khi demo và bảo vệ đồ án. | Cả nhóm | 36 | 26/12 - 30/12 | Chờ Xác nhận |
+| STT | Nhóm | Chức năng | Thành viên | Thời gian (giờ) | Timeline | Trạng thái |
+| :---: | :--- | :--- | :--- | :---: | :---: | :--- |
+| 8 | Hệ thống chung | Đồng bộ Real-time đa thiết bị (`Firestore onSnapshot` + fallback `BroadcastChannel`) | Châu Tuấn Kiệt | 12 | 20/12 - 22/12 | Chờ Xác nhận |
+| 9 | Quản lý / Admin | Quản lý bàn, Sinh mã QR & Cấu hình quán (`/admin/tables`, `/admin/settings`) | Châu Tuấn Kiệt | 12 | 21/12 - 23/12 | Chờ Xác nhận |
+| 10 | Khách hàng | Theo dõi đơn live, Hủy món `PENDING` & Gọi hỗ trợ/Tính tiền (Cooldown 60s) | Trần Nhật Tân | 12 | 21/12 - 24/12 | Chờ Xác nhận |
+| 11 | Phục vụ | Sơ đồ bàn 4 màu (`/staff/tables`), duyệt đơn đầu phiên, `SERVED`, chuyển/gộp bàn | Trần Nhật Tân | 12 | 21/12 - 24/12 | Chờ Xác nhận |
+| 12 | Bếp | Màn hình điều phối bếp KDS (`/kitchen`), FIFO, âm báo & Bảng gom mẻ | Nguyễn Văn Hiếu | 12 | 21/12 - 24/12 | Chờ Xác nhận |
+| 13 | Thu ngân | Màn hình Thu ngân (`/cashier`), Tách bill, Thanh toán VietQR & Đóng phiên | Nguyễn Văn Hiếu | 12 | 22/12 - 25/12 | Chờ Xác nhận |
+
+---
+
+## Giai đoạn 3: Báo cáo, Mở rộng, Kiểm thử & Triển khai (`25/12 - 30/12`)
+
+| STT | Nhóm | Chức năng | Ưu tiên | Thành viên | Thời gian (giờ) | Timeline | Trạng thái |
+| :---: | :--- | :--- | :---: | :--- | :---: | :---: | :--- |
+| 14 | Quản lý / Admin | Báo cáo doanh thu & Thống kê vận hành (`/admin/dashboard`) | Should | Châu Tuấn Kiệt | 12 | 25/12 - 27/12 | Chờ Xác nhận |
+| 15 | Quản lý / Admin | Khuyến mãi, Voucher & Combo ưu đãi (`/admin/promotions`) | Should | Châu Tuấn Kiệt | 12 | 25/12 - 27/12 | Chờ Xác nhận |
+| 16 | Khách hàng | Đánh giá món sau thanh toán (1–5 sao) | Could | Trần Nhật Tân | 12 | 26/12 - 27/12 | Chờ Xác nhận |
+| 17 | Khách hàng | Trợ lý AI gợi ý món & Upsell theo khẩu vị (fallback cục bộ) | Could | Trần Nhật Tân | 12 | 26/12 - 27/12 | Chờ Xác nhận |
+| 18 | Hệ thống chung | Kiểm thử E2E đa thiết bị & Xử lý ngoại lệ | Must | Nguyễn Văn Hiếu | 12 | 27/12 - 29/12 | Chờ Xác nhận |
+| 19 | Hệ thống chung | Triển khai Production (Vercel/Netlify + Firebase) & Chuẩn bị Demo | Must | Nguyễn Văn Hiếu | 12 | 29/12 - 30/12 | Chờ Xác nhận |
