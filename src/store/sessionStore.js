@@ -36,7 +36,7 @@ export const useSessionStore = create((set, get) => ({
 
   clearCart: () => set({ cart: [] }),
 
-  placeOrder: () => {
+  placeOrder: (itemNotes = {}) => {
     const { cart, tableId, tables, orders } = get();
     if (cart.length === 0) return null;
 
@@ -52,7 +52,7 @@ export const useSessionStore = create((set, get) => ({
         name,
         price,
         quantity,
-        note,
+        note: itemNotes[id]?.trim() || note || '',
       })),
     };
 
