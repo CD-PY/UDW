@@ -87,9 +87,31 @@ export const useMenuStore = create(
       toggleAvailability: (id) =>
         set((state) => ({
           items: state.items.map((i) =>
-            i.id === id ? { ...i, available: !i.available } : i
+            i.id === id
+              ? {
+                  ...i,
+                  available: !(i.isAvailable ?? i.available ?? true),
+                  isAvailable: !(i.isAvailable ?? i.available ?? true),
+                }
+              : i
           ),
         })),
+
+      applyDishRatings: (reviews = []) =>
+        set((state) => {
+          const ratingMap = new Map(reviews.map((r) => [String(r.menuItemId), Number(r.rating || 5)]));
+          return {
+            items: state.items.map((item) => {
+              if (!ratingMap.has(String(item.id))) return item;
+              const newRating = ratingMap.get(String(item.id));
+              const prevCount = Number(item.ratingCount || 0);
+              const prevAvg = Number(item.ratingAvg || 0);
+              const nextCount = prevCount + 1;
+              const nextAvg = Math.round(((prevAvg * prevCount + newRating) / nextCount) * 10) / 10;
+              return { ...item, ratingCount: nextCount, ratingAvg: nextAvg };
+            }),
+          };
+        }),
     }),
     {
       name: 'udw-menu-storage',
