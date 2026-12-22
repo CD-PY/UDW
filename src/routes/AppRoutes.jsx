@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ROLES } from '../data/mockData';
+import { useAuthStore } from '../store/authStore';
 import ProtectedRoute from './ProtectedRoute';
 
 import LoginPage from '../pages/auth/LoginPage';
@@ -10,15 +11,30 @@ import TableMapPOSPage from '../pages/staff/TableMapPOSPage';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import MenuManagerPage from '../pages/admin/MenuManagerPage';
 import QRTableManagerPage from '../pages/admin/QRTableManagerPage';
+import UserManagerPage from '../pages/admin/UserManagerPage';
+import PromotionManagerPage from '../pages/admin/PromotionManagerPage';
+import SettingsPage from '../pages/admin/SettingsPage';
+
+function HomeRedirect() {
+  const { isAuthenticated, user } = useAuthStore();
+  if (isAuthenticated && user) {
+    if (user.role === ROLES.STAFF) return <Navigate to="/staff" replace />;
+    if (user.role === ROLES.KITCHEN) return <Navigate to="/kitchen" replace />;
+    if (user.role === ROLES.ADMIN) return <Navigate to="/admin" replace />;
+  }
+  return <Navigate to="/order/1" replace />;
+}
 
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Mặc định chuyển hướng sang bàn 1 để demo luồng khách gọi món */}
-      <Route path="/" element={<Navigate to="/order/1" replace />} />
+      {/* Điều hướng mặc định theo vai trò đang đăng nhập */}
+      <Route path="/" element={<HomeRedirect />} />
 
-      {/* Public: Đăng nhập nội bộ & Khách quét QR gọi món */}
+      {/* Public: Đăng nhập nội bộ & Khách quét QR gọi món / Đặt trước */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/order" element={<OrderMenuPage />} />
+      <Route path="/pre-order" element={<OrderMenuPage />} />
       <Route path="/order/:tableId" element={<OrderMenuPage />} />
       <Route path="/order/:tableId/status" element={<OrderStatusPage />} />
 
@@ -37,9 +53,12 @@ export default function AppRoutes() {
         <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="/admin/menu" element={<MenuManagerPage />} />
         <Route path="/admin/tables" element={<QRTableManagerPage />} />
+        <Route path="/admin/users" element={<UserManagerPage />} />
+        <Route path="/admin/promotions" element={<PromotionManagerPage />} />
+        <Route path="/admin/settings" element={<SettingsPage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/order/1" replace />} />
+      <Route path="*" element={<HomeRedirect />} />
     </Routes>
   );
 }

@@ -1,12 +1,20 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { Coffee, LogOut, User } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, User } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { ROLES, STORE_INFO } from '../data/mockData';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuthStore();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isAdminPage = pathname.startsWith('/admin');
+  const tableMatch = pathname.match(/^\/order\/([^/]+)/);
+  const qrTableId = tableMatch?.[1];
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const handleLogout = () => {
+    setMenuOpen(false);
     logout();
     navigate('/login');
   };
@@ -14,50 +22,83 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-        <Link to="/" className="flex items-center gap-2 font-bold text-slate-900">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-600 text-white">
-            <Coffee className="h-4 w-4" />
-          </span>
-          <span>QR Order</span>
-        </Link>
+        {isAdminPage ? (
+          <div className="h-9 w-9" />
+        ) : (
+          <Link to="/" className="flex items-center gap-2 font-bold text-[#1B4332]">
+            <img
+              src={STORE_INFO.logo}
+              alt={STORE_INFO.name}
+              className="h-9 w-9 rounded-lg border border-[#3A403D]/20 object-cover"
+            />
+          </Link>
+        )}
 
-        <nav className="hidden items-center gap-4 text-sm font-medium text-slate-600 md:flex">
-          <Link to="/order/1" className="hover:text-amber-600">
-            Khách gọi món
-          </Link>
-          <Link to="/kitchen" className="hover:text-amber-600">
-            Bếp (KDS)
-          </Link>
-          <Link to="/staff" className="hover:text-amber-600">
-            Thu ngân (POS)
-          </Link>
-          <Link to="/admin" className="hover:text-amber-600">
-            Quản trị
-          </Link>
+        {qrTableId ? (
+          <div className="flex items-center justify-center">
+            <span className="rounded-full bg-[#1B4332]/10 px-4 py-1 text-sm font-bold text-[#1B4332]">
+              Bàn {qrTableId}
+            </span>
+          </div>
+        ) : (
+          <nav className="hidden items-center gap-4 text-sm font-medium text-slate-600 md:flex">
+          {!isAuthenticated && (
+            <Link to="/order/1" className="hover:text-[#1B4332]">
+              Khách gọi món
+            </Link>
+          )}
+          {isAuthenticated && user?.role === ROLES.KITCHEN && (
+            <Link to="/kitchen" className="hover:text-[#1B4332]">
+              Bếp (KDS)
+            </Link>
+          )}
+          {isAuthenticated && user?.role === ROLES.STAFF && (
+            <Link to="/staff" className="hover:text-[#1B4332]">
+              Thu ngân (POS)
+            </Link>
+          )}
+          {isAuthenticated && user?.role === ROLES.ADMIN && (
+            <Link to="/admin" className="hover:text-[#1B4332]">
+              Quản trị
+            </Link>
+          )}
         </nav>
+        )}
 
-        <div className="flex items-center gap-3">
+        <div className="relative flex items-center gap-3">
           {isAuthenticated && user ? (
             <>
-              <span className="flex items-center gap-1.5 text-sm text-slate-700">
-                <User className="h-4 w-4 text-slate-400" />
-                <span className="hidden sm:inline">{user.name}</span>
-              </span>
               <button
                 type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                Đăng xuất
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1B4332] text-white">
+                  <User className="h-4 w-4" />
+                </span>
+                <span>{user.name}</span>
               </button>
+              {menuOpen && (
+                <div className="absolute right-0 top-11 z-50 w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
             </>
+          ) : qrTableId ? (
+            <div className="h-9 w-9" />
           ) : (
             <Link
               to="/login"
-              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700"
+              className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#143326]"
             >
-              Đăng nhập nội bộ
+              Đăng nhập
             </Link>
           )}
         </div>

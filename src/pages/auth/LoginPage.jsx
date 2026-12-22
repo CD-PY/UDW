@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Coffee } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { ROLES } from '../../data/mockData';
+import { ROLES, STORE_INFO } from '../../data/mockData';
 import { Button } from '../../components';
 
 export default function LoginPage() {
@@ -27,15 +27,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-[#F9F6EE] px-4">
+      <div className="w-full max-w-md rounded-2xl border border-[#1B4332]/15 bg-white p-6 shadow-sm">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-600 text-white">
-            <Coffee className="h-6 w-6" />
-          </div>
-          <h1 className="text-xl font-bold text-slate-900">Đăng nhập hệ thống</h1>
+          <img
+            src={STORE_INFO.logo}
+            alt={STORE_INFO.name}
+            className="mb-3 h-14 w-14 rounded-2xl border border-[#3A403D]/20 object-cover"
+          />
+          <h1 className="text-xl font-bold text-[#1B4332]">{STORE_INFO.shortName}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Dành cho Quản trị, Thu ngân và Bếp/Pha chế
+            Đăng nhập nội bộ (Quản trị, Thu ngân, Bếp)
           </p>
         </div>
 
