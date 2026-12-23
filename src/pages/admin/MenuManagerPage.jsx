@@ -3,6 +3,15 @@ import toast from 'react-hot-toast';
 import { Plus, Trash2, FolderPlus, X, Star, GripVertical, ChevronDown, ChevronRight } from 'lucide-react';
 import AdminLayout from '../../components/AdminLayout';
 import { useMenuStore } from '../../store/menuStore';
+import { KITCHEN_STATION } from '../../data/mockData';
+import { isFirebaseConfigured } from '../../config/firebase';
+import {
+  inferStationFromCategory,
+  saveCategoriesToFirestore,
+  saveMenuItemToFirestore,
+  subscribeMenuItems,
+  toggleMenuItemAvailability,
+} from '../../services/menuService';
 
 const PRESET_IMAGES = [
   { label: 'Bạc Xỉu / Cà phê', url: '/images/Bac_Xiu.jpg' },
@@ -24,7 +33,16 @@ export default function MenuManagerPage() {
     updateItem,
     deleteItem,
     toggleAvailability,
+    setItems,
   } = useMenuStore();
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) return undefined;
+    const unsubscribe = subscribeMenuItems((remoteItems) => {
+      if (remoteItems.length > 0) setItems(remoteItems);
+    });
+    return unsubscribe;
+  }, [setItems]);
 
   const editableCategories = categories.filter((c) => c.id !== 'all');
 
@@ -46,7 +64,6 @@ export default function MenuManagerPage() {
 
   useEffect(() => {
     if (!deleteCatTarget) return;
-    setDeleteCountdown(5);
     const timer = setInterval(() => {
       setDeleteCountdown((prev) => {
         if (prev <= 1) {
@@ -65,6 +82,7 @@ export default function MenuManagerPage() {
   const [form, setForm] = useState({
     name: '',
     category: editableCategories[0]?.id || 'coffee',
+    station: KITCHEN_STATION.DRINK,
     price: '',
     image: '/images/Bac_Xiu.jpg',
     description: '',
@@ -82,10 +100,17 @@ export default function MenuManagerPage() {
         reorderCategory(catId, overId);
       }
     };
-    const onUp = () => {
+    const onUp = async () => {
       setDraggedCatId(null);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      if (isFirebaseConfigured) {
+        try {
+          await saveCategoriesToFirestore(useMenuStore.getState().categories);
+        } catch {
+          toast.error('Không thể đồng bộ thứ tự nhóm lên Firestore');
+        }
+      }
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -104,7 +129,7 @@ export default function MenuManagerPage() {
     setCatModalOpen(true);
   };
 
-  const handleSaveCategory = (e) => {
+  const handleSaveCategory = async (e) => {
     e.preventDefault();
     if (!newCatName.trim()) return;
     if (editingCat) {
@@ -114,16 +139,25 @@ export default function MenuManagerPage() {
       addCategory(newCatName);
       toast.success('Đã thêm nhóm món mới');
     }
+    if (isFirebaseConfigured) {
+      try {
+        await saveCategoriesToFirestore(useMenuStore.getState().categories);
+      } catch {
+        toast.error('Không thể đồng bộ danh mục lên Firestore');
+      }
+    }
     setNewCatName('');
     setEditingCat(null);
     setCatModalOpen(false);
   };
 
   const openAddItem = (defaultCatId) => {
+    const catId = defaultCatId || editableCategories[0]?.id || 'coffee';
     setEditingItem(null);
     setForm({
       name: '',
-      category: defaultCatId || editableCategories[0]?.id || 'coffee',
+      category: catId,
+      station: inferStationFromCategory(catId),
       price: '',
       image: '/images/Bac_Xiu.jpg',
       description: '',
@@ -138,6 +172,7 @@ export default function MenuManagerPage() {
     setForm({
       name: item.name,
       category: item.category,
+      station: item.station || inferStationFromCategory(item.category),
       price: String(item.price),
       image: item.image,
       description: item.description || '',
@@ -147,7 +182,7 @@ export default function MenuManagerPage() {
     setItemModalOpen(true);
   };
 
-  const handleSaveItem = (e) => {
+  const handleSaveItem = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.price) {
       toast.error('Vui lòng nhập tên món và giá bán');
@@ -155,9 +190,23 @@ export default function MenuManagerPage() {
     }
     if (editingItem) {
       updateItem(editingItem.id, form);
+      if (isFirebaseConfigured) {
+        try {
+          await saveMenuItemToFirestore({ ...editingItem, ...form, id: editingItem.id });
+        } catch {
+          toast.error('Không thể đồng bộ món lên Firestore');
+        }
+      }
       toast.success(`Đã cập nhật món "${form.name}"`);
     } else {
-      addItem(form);
+      const created = addItem(form);
+      if (isFirebaseConfigured && created) {
+        try {
+          await saveMenuItemToFirestore(created);
+        } catch {
+          toast.error('Không thể lưu món mới lên Firestore');
+        }
+      }
       toast.success(`Đã thêm món "${form.name}"`);
     }
     setItemModalOpen(false);
@@ -247,15 +296,28 @@ export default function MenuManagerPage() {
                                   Best Seller
                                 </span>
                               )}
+                              <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                {(item.station || inferStationFromCategory(item.category)) === KITCHEN_STATION.KITCHEN
+                                  ? 'Bếp nóng'
+                                  : 'Quầy nước'}
+                              </span>
                             </div>
                             <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                               {item.description}
                             </p>
                             <button
                               type="button"
-                              onClick={(e) => {
+                              onClick={async (e) => {
                                 e.stopPropagation();
+                                const nextAvailable = !(item.available !== false);
                                 toggleAvailability(item.id);
+                                if (isFirebaseConfigured) {
+                                  try {
+                                    await toggleMenuItemAvailability(item.id, nextAvailable);
+                                  } catch {
+                                    toast.error('Không thể đồng bộ trạng thái hết món');
+                                  }
+                                }
                               }}
                               className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                                 item.available !== false
@@ -352,6 +414,7 @@ export default function MenuManagerPage() {
                     type="button"
                     onClick={() => {
                       setCatModalOpen(false);
+                      setDeleteCountdown(5);
                       setDeleteCatTarget(editingCat);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 font-medium text-red-600 hover:bg-red-50"
@@ -406,8 +469,15 @@ export default function MenuManagerPage() {
               <button
                 type="button"
                 disabled={deleteCountdown > 0}
-                onClick={() => {
+                onClick={async () => {
                   deleteCategory(deleteCatTarget.id);
+                  if (isFirebaseConfigured) {
+                    try {
+                      await saveCategoriesToFirestore(useMenuStore.getState().categories);
+                    } catch {
+                      toast.error('Không thể đồng bộ xóa danh mục lên Firestore');
+                    }
+                  }
                   toast.success(`Đã xóa nhóm "${deleteCatTarget.name}" và các món bên trong`);
                   setDeleteCatTarget(null);
                 }}
@@ -482,6 +552,18 @@ export default function MenuManagerPage() {
               </div>
 
               <div>
+                <label className="mb-1 block font-medium text-slate-700">Trạm chế biến (KDS)</label>
+                <select
+                  value={form.station}
+                  onChange={(e) => setForm({ ...form, station: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#1B4332]"
+                >
+                  <option value={KITCHEN_STATION.DRINK}>Quầy nước (DRINK)</option>
+                  <option value={KITCHEN_STATION.KITCHEN}>Bếp nóng (KITCHEN)</option>
+                </select>
+              </div>
+
+              <div>
                 <label className="mb-1 block font-medium text-slate-700">Đường dẫn ảnh</label>
                 <input
                   type="text"
@@ -526,10 +608,20 @@ export default function MenuManagerPage() {
                 {editingItem ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      deleteItem(editingItem.id);
+                    onClick={async () => {
+                      if (isFirebaseConfigured) {
+                        updateItem(editingItem.id, { available: false, isAvailable: false });
+                        try {
+                          await toggleMenuItemAvailability(editingItem.id, false);
+                          toast.success(`Đã ẩn món "${editingItem.name}" (bảo toàn lịch sử đơn)`);
+                        } catch {
+                          toast.error('Không thể ẩn món trên Firestore');
+                        }
+                      } else {
+                        deleteItem(editingItem.id);
+                        toast.success(`Đã xóa món "${editingItem.name}"`);
+                      }
                       setItemModalOpen(false);
-                      toast.success(`Đã xóa món "${editingItem.name}"`);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 font-medium text-red-600 hover:bg-red-50"
                   >
