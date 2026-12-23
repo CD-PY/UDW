@@ -8,7 +8,6 @@ import OrderMenuPage from '../pages/customer/OrderMenuPage';
 import OrderStatusPage from '../pages/customer/OrderStatusPage';
 import KitchenKDSPage from '../pages/kitchen/KitchenKDSPage';
 import TableMapPOSPage from '../pages/staff/TableMapPOSPage';
-import CashierPOSPage from '../pages/cashier/CashierPOSPage';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import MenuManagerPage from '../pages/admin/MenuManagerPage';
 import QRTableManagerPage from '../pages/admin/QRTableManagerPage';
@@ -42,15 +41,11 @@ export default function AppRoutes() {
         <Route path="/kitchen" element={<KitchenKDSPage />} />
       </Route>
 
-      {/* Staff (Phục vụ) */}
+      {/* Staff (Nhân viên: gộp Phục vụ & Thu ngân tại /staff, /staff/tables, /cashier) */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.STAFF, ROLES.ADMIN]} />}>
         <Route path="/staff" element={<TableMapPOSPage />} />
         <Route path="/staff/tables" element={<TableMapPOSPage />} />
-      </Route>
-
-      {/* Cashier (Thu ngân) */}
-      <Route element={<ProtectedRoute allowedRoles={[ROLES.CASHIER, ROLES.ADMIN]} />}>
-        <Route path="/cashier" element={<CashierPOSPage />} />
+        <Route path="/cashier" element={<TableMapPOSPage />} />
       </Route>
 
       {/* Admin (Quản trị) */}

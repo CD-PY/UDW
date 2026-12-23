@@ -2,7 +2,6 @@ export const ROLES = {
   ADMIN: 'admin',
   STAFF: 'staff',
   KITCHEN: 'kitchen',
-  CASHIER: 'cashier',
 };
 
 export const KITCHEN_STATION = {
@@ -460,8 +459,7 @@ export const INITIAL_ORDERS = [
 
 export const MOCK_USERS = [
   { id: 'u1', username: 'admin', email: 'admin@totalecoffee.vn', password: '123', name: 'Quản trị viên', role: ROLES.ADMIN, isActive: true },
-  { id: 'u2', username: 'staff', email: 'staff@totalecoffee.vn', password: '123', name: 'Nhân viên Phục vụ', role: ROLES.STAFF, isActive: true },
+  { id: 'u2', username: 'staff', email: 'staff@totalecoffee.vn', password: '123', name: 'Nhân viên (Phục vụ & Thu ngân)', role: ROLES.STAFF, isActive: true },
   { id: 'u3', username: 'kitchen', email: 'kitchen@totalecoffee.vn', password: '123', name: 'Bếp trưởng', role: ROLES.KITCHEN, isActive: true },
-  { id: 'u4', username: 'cashier', email: 'cashier@totalecoffee.vn', password: '123', name: 'Thu ngân', role: ROLES.CASHIER, isActive: true },
 ];
 
