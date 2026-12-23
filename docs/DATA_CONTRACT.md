@@ -10,9 +10,8 @@
 ```js
 export const ROLES = {
   CUSTOMER: 'CUSTOMER', // Vai trò logic (Anonymous Auth), không lưu trong users
-  STAFF: 'STAFF',
+  STAFF: 'STAFF',       // Nhân viên (gộp Phục vụ & Thu ngân)
   KITCHEN: 'KITCHEN',
-  CASHIER: 'CASHIER',
   ADMIN: 'ADMIN',
 };
 
@@ -126,10 +125,10 @@ export const KITCHEN_STATION = {
 | :--- | :--- | :--- |
 | `uid` (khóa) | `string` | Firebase Auth UID |
 | `email`, `displayName` | `string` | Thông tin nhân viên |
-| `role` | `Role` | `STAFF`, `KITCHEN`, `CASHIER`, `ADMIN` |
+| `role` | `Role` | `STAFF`, `KITCHEN`, `ADMIN` |
 | `isActive` | `boolean` | Rules và `ProtectedRoute` đều kiểm tra |
 | `createdAt` | `timestamp` | Ngày tạo |
 
 ### 2.6. `store_config` (2 tài liệu: `public` và `private`)
 - **`store_config/public`** *(đọc: mọi người; ghi: `ADMIN`)*: `storeName`, `address`, `phone`, `categories: [{ id, name, sortOrder }]`, `serviceCooldownSeconds` (mặc định `60`), `idleWarningMinutes` (mặc định `120`), `kitchenConfig: { touchMode: 'TWO_TAP' | 'ONE_TAP', enableStations: boolean, enableBatching: boolean, warnMinutes: 5, criticalMinutes: 7 }`.
-- **`store_config/private`** *(đọc: `CASHIER`, `ADMIN`; ghi: `ADMIN`)*: `bankId`, `accountNo`, `accountName`, `vietQrTemplate`, `vouchers: [{ code, discountType, discountValue, minOrder, expiresAt, isActive }]`.
+- **`store_config/private`** *(đọc: `STAFF`, `ADMIN`; ghi: `ADMIN`)*: `bankId`, `accountNo`, `accountName`, `vietQrTemplate`, `vouchers: [{ code, discountType, discountValue, minOrder, expiresAt, isActive }]`.
