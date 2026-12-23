@@ -1,6 +1,11 @@
 # Tài liệu Thiết kế Kiến trúc Hệ thống (System Architecture Design Document)
 # Hệ Thống Ứng Dụng Web Đặt Món Ăn Tại Bàn Qua Mã QR (`UDW`)
 
+> **Cập nhật đồng bộ (23/12/2026):** Nhóm đã thống nhất theo `MASTER_PLAN.md` và `SRS.md` (V1.1.1):
+> - Sử dụng mô hình **4 vai trò** `UPPER_SNAKE`: `CUSTOMER` (Anonymous Auth), `STAFF` (gộp Phục vụ & Thu ngân tại `/staff/tables` & `/cashier`), `KITCHEN`, `ADMIN`.
+> - Bổ sung `store_config/public.kitchenConfig` và `menu_items.station` (`DRINK | KITCHEN`) cho KDS cấu hình linh hoạt.
+> - Khi triển khai code & Security Rules, lấy **`docs/DATA_CONTRACT.md`** và **`docs/BUSINESS_RULES.md`** làm nguồn chuẩn cho tên trường và enum.
+
 | Thông tin tài liệu | Chi tiết |
 | :--- | :--- |
 | **Tên hệ thống** | Hệ thống Gọi món qua mã QR tại bàn cho Quán Cà phê / Nhà hàng (`UDW`) |
