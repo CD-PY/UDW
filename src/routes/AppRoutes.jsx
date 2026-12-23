@@ -46,6 +46,7 @@ export default function AppRoutes() {
       {/* Staff (Thu ngân / Phục vụ) */}
       <Route element={<ProtectedRoute allowedRoles={[ROLES.STAFF, ROLES.ADMIN]} />}>
         <Route path="/staff" element={<TableMapPOSPage />} />
+        <Route path="/staff/tables" element={<TableMapPOSPage />} />
       </Route>
 
       {/* Admin (Quản trị) */}
