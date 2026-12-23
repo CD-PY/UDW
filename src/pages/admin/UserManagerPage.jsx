@@ -1,9 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { UserPlus, Lock, Unlock, X, ShieldCheck } from 'lucide-react';
 import AdminLayout from '../../components/AdminLayout';
 import { ROLES } from '../../data/mockData';
 import { useAuthStore } from '../../store/authStore';
+import { isFirebaseConfigured } from '../../config/firebase';
+import {
+  createStaffAccount,
+  setUserActive,
+  subscribeUsers,
+  updateUserPermissions,
+  updateUserRole,
+} from '../../services/userService';
 
 const PERMISSIONS = [
   { id: 'table_manage', label: 'Sơ đồ bàn & Duyệt đơn' },
@@ -15,15 +23,24 @@ const PERMISSIONS = [
 
 const DEFAULT_ROLE_PERMS = {
   [ROLES.ADMIN]: ['table_manage', 'kitchen_kds', 'cashier_pos', 'menu_edit', 'user_manage'],
-  [ROLES.STAFF]: ['table_manage', 'cashier_pos'],
+  [ROLES.STAFF]: ['table_manage'],
+  [ROLES.CASHIER]: ['cashier_pos'],
   [ROLES.KITCHEN]: ['kitchen_kds'],
 };
 
 const INITIAL_USERS = [
   {
+    id: 'u1',
+    name: 'Châu Tuấn Kiệt',
+    email: 'admin@totalecoffee.vn',
+    role: ROLES.ADMIN,
+    active: true,
+    permissions: DEFAULT_ROLE_PERMS[ROLES.ADMIN],
+  },
+  {
     id: 'u2',
     name: 'Trần Nhật Tân',
-    email: 'phucvu@totalecoffee.vn',
+    email: 'staff@totalecoffee.vn',
     role: ROLES.STAFF,
     active: true,
     permissions: DEFAULT_ROLE_PERMS[ROLES.STAFF],
@@ -31,16 +48,25 @@ const INITIAL_USERS = [
   {
     id: 'u3',
     name: 'Nguyễn Văn Hiếu',
-    email: 'bep@totalecoffee.vn',
+    email: 'kitchen@totalecoffee.vn',
     role: ROLES.KITCHEN,
     active: true,
     permissions: DEFAULT_ROLE_PERMS[ROLES.KITCHEN],
+  },
+  {
+    id: 'u4',
+    name: 'Thu ngân Ca Sáng',
+    email: 'cashier@totalecoffee.vn',
+    role: ROLES.CASHIER,
+    active: true,
+    permissions: DEFAULT_ROLE_PERMS[ROLES.CASHIER],
   },
 ];
 
 const ROLE_LABELS = {
   [ROLES.ADMIN]: 'Quản lý / Admin',
-  [ROLES.STAFF]: 'Phục vụ / Thu ngân',
+  [ROLES.STAFF]: 'Phục vụ',
+  [ROLES.CASHIER]: 'Thu ngân',
   [ROLES.KITCHEN]: 'Bếp / Quầy Bar',
 };
 
@@ -48,12 +74,53 @@ export default function UserManagerPage() {
   const { user: currentUser } = useAuthStore();
   const [users, setUsers] = useState(INITIAL_USERS);
   const [modalOpen, setModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [permUser, setPermUser] = useState(null);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: ROLES.STAFF });
 
-  const handleAddUser = (e) => {
+  useEffect(() => {
+    if (!isFirebaseConfigured) return undefined;
+    const unsubscribe = subscribeUsers(
+      (list) => {
+        if (list.length > 0) setUsers(list);
+      },
+      () => toast.error('Không thể tải danh sách nhân viên từ Firestore')
+    );
+    return unsubscribe;
+  }, []);
+
+  const handleAddUser = async (e) => {
     e.preventDefault();
     if (!form.name.trim() || !form.email.trim()) return;
+    const permissions = DEFAULT_ROLE_PERMS[form.role] || [];
+
+    if (isFirebaseConfigured) {
+      setSubmitting(true);
+      try {
+        await createStaffAccount({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+          role: form.role,
+          permissions,
+        });
+        setForm({ name: '', email: '', password: '', role: ROLES.STAFF });
+        setModalOpen(false);
+        toast.success('Đã tạo tài khoản nhân viên trên Firebase (không đăng xuất Admin)');
+      } catch (err) {
+        if (err.code === 'auth/email-already-in-use') {
+          toast.error('Email này đã được sử dụng');
+        } else if (err.code === 'auth/weak-password') {
+          toast.error('Mật khẩu tối thiểu 6 ký tự');
+        } else {
+          toast.error('Lỗi tạo tài khoản nhân viên');
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setUsers((prev) => [
       ...prev,
       {
@@ -62,42 +129,70 @@ export default function UserManagerPage() {
         email: form.email.trim(),
         role: form.role,
         active: true,
-        permissions: DEFAULT_ROLE_PERMS[form.role] || [],
+        permissions,
       },
     ]);
     setForm({ name: '', email: '', password: '', role: ROLES.STAFF });
     setModalOpen(false);
-    toast.success('Đã tạo tài khoản nhân viên');
+    toast.success('Đã tạo tài khoản nhân viên (chế độ Demo)');
   };
 
-  const changeRole = (id, newRole) => {
+  const changeRole = async (id, newRole) => {
+    const nextPerms = DEFAULT_ROLE_PERMS[newRole] || [];
     setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id
-          ? { ...u, role: newRole, permissions: DEFAULT_ROLE_PERMS[newRole] || [] }
-          : u
-      )
+      prev.map((u) => (u.id === id ? { ...u, role: newRole, permissions: nextPerms } : u))
     );
+    if (isFirebaseConfigured) {
+      try {
+        await updateUserRole(id, newRole, nextPerms);
+      } catch {
+        toast.error('Không thể cập nhật vai trò trên Firestore');
+        return;
+      }
+    }
     toast.success('Đã cập nhật vai trò & quyền mặc định');
   };
 
-  const togglePermission = (userId, permId) => {
+  const togglePermission = async (userId, permId) => {
+    let updatedPerms = [];
     setUsers((prev) =>
       prev.map((u) => {
         if (u.id !== userId) return u;
         const has = u.permissions?.includes(permId);
-        const nextPerms = has
+        updatedPerms = has
           ? u.permissions.filter((p) => p !== permId)
           : [...(u.permissions || []), permId];
-        const updated = { ...u, permissions: nextPerms };
+        const updated = { ...u, permissions: updatedPerms };
         if (permUser?.id === userId) setPermUser(updated);
         return updated;
       })
     );
+    if (isFirebaseConfigured) {
+      try {
+        await updateUserPermissions(userId, updatedPerms);
+      } catch {
+        toast.error('Không thể lưu quyền lên Firestore');
+      }
+    }
   };
 
-  const toggleActive = (id) => {
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, active: !u.active } : u)));
+  const toggleActive = async (targetUser) => {
+    const nextActive = !targetUser.active;
+    setUsers((prev) =>
+      prev.map((u) => (u.id === targetUser.id ? { ...u, active: nextActive } : u))
+    );
+    if (isFirebaseConfigured) {
+      try {
+        await setUserActive(targetUser.id, nextActive);
+      } catch {
+        setUsers((prev) =>
+          prev.map((u) => (u.id === targetUser.id ? { ...u, active: !nextActive } : u))
+        );
+        toast.error('Không thể cập nhật trạng thái tài khoản');
+        return;
+      }
+    }
+    toast.success(nextActive ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản');
   };
 
   return (
@@ -118,8 +213,9 @@ export default function UserManagerPage() {
       <div className="space-y-3">
         {users.map((u) => {
           const isSelf =
-            u.role === ROLES.ADMIN &&
-            (u.id === 'u1' || u.name === currentUser?.name || u.email === currentUser?.email);
+            (currentUser?.id && u.id === currentUser.id) ||
+            (u.role === ROLES.ADMIN &&
+              (u.id === 'u1' || u.name === currentUser?.name || u.email === currentUser?.email));
           return (
             <div
               key={u.id}
@@ -135,11 +231,13 @@ export default function UserManagerPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={u.role}
+                  disabled={isSelf}
                   onChange={(e) => changeRole(u.id, e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-[#F9F6EE] px-2.5 py-1.5 text-xs font-medium text-[#1B4332] outline-none focus:border-[#1B4332]"
+                  className="rounded-xl border border-slate-200 bg-[#F9F6EE] px-2.5 py-1.5 text-xs font-medium text-[#1B4332] outline-none focus:border-[#1B4332] disabled:opacity-60"
                   title="Đổi vai trò"
                 >
-                  <option value={ROLES.STAFF}>Phục vụ / Thu ngân</option>
+                  <option value={ROLES.STAFF}>Phục vụ</option>
+                  <option value={ROLES.CASHIER}>Thu ngân</option>
                   <option value={ROLES.KITCHEN}>Bếp / Quầy Bar</option>
                   <option value={ROLES.ADMIN}>Quản lý / Admin</option>
                 </select>
@@ -160,7 +258,7 @@ export default function UserManagerPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => toggleActive(u.id)}
+                    onClick={() => toggleActive(u)}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold ${
                       u.active
                         ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
@@ -230,7 +328,8 @@ export default function UserManagerPage() {
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#1B4332]"
                 >
-                  <option value={ROLES.STAFF}>Phục vụ / Thu ngân</option>
+                  <option value={ROLES.STAFF}>Phục vụ</option>
+                  <option value={ROLES.CASHIER}>Thu ngân</option>
                   <option value={ROLES.KITCHEN}>Bếp / Quầy Bar</option>
                   <option value={ROLES.ADMIN}>Quản lý / Admin</option>
                 </select>
@@ -245,9 +344,10 @@ export default function UserManagerPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#1B4332] px-4 py-2 font-semibold text-white hover:bg-[#143326]"
+                  disabled={submitting}
+                  className="rounded-xl bg-[#1B4332] px-4 py-2 font-semibold text-white hover:bg-[#143326] disabled:opacity-60"
                 >
-                  Tạo tài khoản
+                  {submitting ? 'Đang tạo...' : 'Tạo tài khoản'}
                 </button>
               </div>
             </form>

@@ -1,12 +1,25 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { CATEGORIES, MENU_ITEMS } from '../data/mockData';
+import { CATEGORIES, KITCHEN_STATION, MENU_ITEMS } from '../data/mockData';
+
+function inferStation(categoryId) {
+  const key = String(categoryId || '').toLowerCase();
+  if (key.includes('dimsum') || key.includes('food') || key.includes('combo') || key.includes('banh')) {
+    return KITCHEN_STATION.KITCHEN;
+  }
+  return KITCHEN_STATION.DRINK;
+}
 
 export const useMenuStore = create(
   persist(
     (set) => ({
       categories: CATEGORIES,
-      items: MENU_ITEMS,
+      items: MENU_ITEMS.map((item) => ({
+        ...item,
+        station: item.station || inferStation(item.categoryId || item.category),
+      })),
+
+      setItems: (items) => set({ items }),
 
       addCategory: (name) =>
         set((state) => {
@@ -57,26 +70,50 @@ export const useMenuStore = create(
           items: state.items.filter((i) => i.category !== id),
         })),
 
-      addItem: (item) =>
-        set((state) => ({
-          items: [
-            ...state.items,
-            {
-              ...item,
-              id: `m-${Date.now()}`,
-              price: Number(item.price) || 0,
-              available: item.available ?? true,
-            },
-          ],
-        })),
+      addItem: (item) => {
+        const id = item.id || `m-${Date.now()}`;
+        const categoryId = item.categoryId || item.category || 'coffee';
+        const isAvailable = item.isAvailable ?? item.available ?? true;
+        const isBestSeller = Boolean(item.isBestSeller ?? item.bestSeller);
+        const created = {
+          ...item,
+          id,
+          category: categoryId,
+          categoryId,
+          price: Number(item.price) || 0,
+          available: isAvailable,
+          isAvailable,
+          bestSeller: isBestSeller,
+          isBestSeller,
+          station: item.station || inferStation(categoryId),
+        };
+        set((state) => ({ items: [...state.items, created] }));
+        return created;
+      },
 
       updateItem: (id, updates) =>
         set((state) => ({
-          items: state.items.map((i) =>
-            i.id === id
-              ? { ...i, ...updates, price: Number(updates.price ?? i.price) || 0 }
-              : i
-          ),
+          items: state.items.map((i) => {
+            if (i.id !== id) return i;
+            const categoryId = updates.categoryId || updates.category || i.categoryId || i.category;
+            const isAvailable =
+              updates.isAvailable ?? updates.available ?? i.isAvailable ?? i.available ?? true;
+            const isBestSeller = Boolean(
+              updates.isBestSeller ?? updates.bestSeller ?? i.isBestSeller ?? i.bestSeller
+            );
+            return {
+              ...i,
+              ...updates,
+              category: categoryId,
+              categoryId,
+              price: Number(updates.price ?? i.price) || 0,
+              available: isAvailable,
+              isAvailable,
+              bestSeller: isBestSeller,
+              isBestSeller,
+              station: updates.station || i.station || inferStation(categoryId),
+            };
+          }),
         })),
 
       deleteItem: (id) =>
@@ -86,9 +123,11 @@ export const useMenuStore = create(
 
       toggleAvailability: (id) =>
         set((state) => ({
-          items: state.items.map((i) =>
-            i.id === id ? { ...i, available: !i.available } : i
-          ),
+          items: state.items.map((i) => {
+            if (i.id !== id) return i;
+            const next = !(i.isAvailable !== false && i.available !== false);
+            return { ...i, available: next, isAvailable: next };
+          }),
         })),
     }),
     {

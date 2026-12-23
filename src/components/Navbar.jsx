@@ -13,9 +13,9 @@ export default function Navbar() {
   const qrTableId = tableMatch?.[1];
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMenuOpen(false);
-    logout();
+    await logout();
     navigate('/login');
   };
 
@@ -54,6 +54,11 @@ export default function Navbar() {
           )}
           {isAuthenticated && user?.role === ROLES.STAFF && (
             <Link to="/staff" className="hover:text-[#1B4332]">
+              Phục vụ
+            </Link>
+          )}
+          {isAuthenticated && user?.role === ROLES.CASHIER && (
+            <Link to="/cashier" className="hover:text-[#1B4332]">
               Thu ngân (POS)
             </Link>
           )}
