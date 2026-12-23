@@ -151,9 +151,14 @@ export async function createFirestoreOrderBatch({
 }
 
 /**
- * Khách tự hủy 1 món khi đang PENDING (BR-03).
+ * Khách tự hủy 1 món do chính mình tạo khi đang PENDING (BR-03 / FR-07).
  */
-export async function cancelFirestorePendingItem(orderId, itemKey, reason = 'Khách tự hủy') {
+export async function cancelOwnItem(
+  orderId,
+  itemKey,
+  currentUid = null,
+  reason = 'Khách tự hủy'
+) {
   if (!isFirebaseConfigured || !db) return { mode: 'mock' };
 
   const orderRef = doc(db, COLLECTIONS.ORDERS, String(orderId));
@@ -161,6 +166,9 @@ export async function cancelFirestorePendingItem(orderId, itemKey, reason = 'Kh�
     const orderSnap = await tx.get(orderRef);
     if (!orderSnap.exists()) throw new Error('Không tìm thấy đơn hàng.');
     const orderData = orderSnap.data();
+    if (currentUid && orderData.createdByUid && orderData.createdByUid !== currentUid) {
+      throw new Error('Bạn chỉ có thể tự hủy món do chính thiết bị của mình đặt.');
+    }
     const target = (orderData.items || []).find((i) => i.itemKey === itemKey);
     if (!target) throw new Error('Không tìm thấy món cần hủy.');
     if (target.status !== ORDER_STATUS.PENDING) {
@@ -197,6 +205,81 @@ export async function cancelFirestorePendingItem(orderId, itemKey, reason = 'Kh�
     }
   });
 
+  return { mode: 'firestore' };
+}
+
+export const cancelFirestorePendingItem = cancelOwnItem;
+
+/**
+ * Staff từ chối toàn bộ món PENDING của phiên chưa xác thực (chống đơn ảo) trên Firestore.
+ */
+export async function rejectFirestorePendingOrders(sessionId, tableId) {
+  if (!isFirebaseConfigured || !db) return { mode: 'mock' };
+
+  const ordersSnap = await getDocs(
+    query(collection(db, COLLECTIONS.ORDERS), where('sessionId', '==', String(sessionId)))
+  );
+
+  const batch = writeBatch(db);
+  let hasRemainingActive = false;
+
+  ordersSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+    const nextItems = (data.items || []).map((i) =>
+      i.status === ORDER_STATUS.PENDING
+        ? { ...i, status: ORDER_STATUS.CANCELLED, cancelReason: 'Phục vụ từ chối đơn ảo' }
+        : i
+    );
+    if (nextItems.some((i) => i.status !== ORDER_STATUS.CANCELLED)) {
+      hasRemainingActive = true;
+    }
+    const allCancelled = nextItems.every((i) => i.status === ORDER_STATUS.CANCELLED);
+    batch.update(docSnap.ref, {
+      items: nextItems,
+      activeStatuses: extractActiveStatuses(nextItems),
+      status: allCancelled ? ORDER_STATUS.CANCELLED : data.status,
+      updatedAt: serverTimestamp(),
+    });
+  });
+
+  if (!hasRemainingActive) {
+    batch.update(doc(db, COLLECTIONS.SESSIONS, String(sessionId)), {
+      status: SESSION_STATUS.CLOSED,
+      closedAt: serverTimestamp(),
+      subtotal: 0,
+      totalAmount: 0,
+      lastActivityAt: serverTimestamp(),
+    });
+    batch.update(doc(db, COLLECTIONS.TABLES, String(tableId)), {
+      status: TABLE_STATUS_V1.AVAILABLE,
+      activeSessionId: null,
+      pendingRequests: [],
+      currentToken: generateTableToken(tableId),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  await batch.commit();
+  return { mode: 'firestore' };
+}
+
+/**
+ * Staff đánh dấu đã xử lý yêu cầu gọi hỗ trợ / thanh toán trên Firestore.
+ */
+export async function resolveFirestoreTableRequest(tableId, requestType) {
+  if (!isFirebaseConfigured || !db) return { mode: 'mock' };
+  const tableRef = doc(db, COLLECTIONS.TABLES, String(tableId));
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(tableRef);
+    if (!snap.exists()) return;
+    const data = snap.data();
+    const nextPending = (data.pendingRequests || []).filter((r) => r !== requestType);
+    tx.update(tableRef, {
+      pendingRequests: nextPending,
+      status: computeTableStatus(data.activeSessionId, nextPending),
+      updatedAt: serverTimestamp(),
+    });
+  });
   return { mode: 'firestore' };
 }
 

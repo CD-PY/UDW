@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   ArrowRightLeft,
@@ -7,13 +7,10 @@ import {
   ChevronDown,
   ChevronRight,
   CreditCard,
-  Printer,
-  QrCode,
   UtensilsCrossed,
   X,
   XCircle,
 } from 'lucide-react';
-import { STORE_INFO } from '../../data/mockData';
 import { useSessionStore } from '../../store/sessionStore';
 import { ORDER_STATUS } from '../../services/firestoreService';
 import { SERVICE_REQUEST, TABLE_STATUS_V1 } from '../../services/sessionService';
@@ -50,21 +47,23 @@ export default function TableMapPOSPage() {
     tables,
     sessions,
     orders,
+    subscribeFirestoreRealtime,
     approveFirstOrder,
     rejectPendingOrders,
     resolveTableRequest,
     markItemServed,
     transferOrMergeTable,
-    closeTableSession,
   } = useSessionStore();
 
   const [selectedTableId, setSelectedTableId] = useState(null);
   const [collapsedAreas, setCollapsedAreas] = useState({});
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [targetTableId, setTargetTableId] = useState('');
-  const [voucherCode, setVoucherCode] = useState('');
-  const [discount, setDiscount] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState('VIETQR');
+
+  // Lắng nghe Firestore real-time (tables + sessions + orders)
+  useEffect(() => {
+    return subscribeFirestoreRealtime();
+  }, [subscribeFirestoreRealtime]);
 
   const areas = useMemo(() => {
     const unique = Array.from(new Set(tables.map((t) => t.area || 'Khu vực chung')));
@@ -132,9 +131,6 @@ export default function TableMapPOSPage() {
   const openTable = (table) => {
     setSelectedTableId(table.id);
     setTargetTableId('');
-    setVoucherCode('');
-    setDiscount(0);
-    setPaymentMethod('VIETQR');
   };
 
   const handleApproveFirstOrder = async () => {
@@ -154,9 +150,9 @@ export default function TableMapPOSPage() {
     toast.success(`Đã phục vụ: ${itemName}`);
   };
 
-  const handleResolveCallStaff = () => {
+  const handleResolveCallStaff = async () => {
     if (!selectedTable) return;
-    resolveTableRequest(selectedTable.id, SERVICE_REQUEST.CALL_STAFF);
+    await resolveTableRequest(selectedTable.id, SERVICE_REQUEST.CALL_STAFF);
     toast.success(`Đã xử lý yêu cầu gọi nhân viên tại ${selectedTable.name}`);
   };
 
@@ -176,46 +172,14 @@ export default function TableMapPOSPage() {
     }
   };
 
-  const handleApplyVoucher = () => {
-    if (!selectedTable) return;
-    const code = voucherCode.trim().toUpperCase();
-    if (code === 'TOTALE10') {
-      setDiscount(Math.round(selectedTable.billTotal * 0.1));
-      toast.success('Đã áp dụng mã TOTALE10 (-10%)');
-    } else if (code === 'GIAM15K') {
-      setDiscount(Math.min(selectedTable.billTotal, 15000));
-      toast.success('Đã áp dụng mã GIAM15K (-15.000đ)');
-    } else {
-      toast.error('Mã giảm giá không hợp lệ (Thử: TOTALE10 hoặc GIAM15K)');
-    }
-  };
-
-  const handleCloseSession = () => {
-    if (!selectedTable?.session) return;
-    closeTableSession(selectedTable.id, {
-      paymentMethod,
-      discountAmount: discount,
-      voucherCode: discount > 0 ? voucherCode.trim().toUpperCase() : null,
-    });
-    toast.success(`Đã thanh toán & đóng phiên ${selectedTable.name} (đã xoay vòng mã QR)`);
-    setSelectedTableId(null);
-  };
-
-  const finalAmount = Math.max(0, (selectedTable?.billTotal || 0) - discount);
-  const vietQrUrl = `https://img.vietqr.io/image/${STORE_INFO.vietQr.bankId}-${
-    STORE_INFO.vietQr.accountNo
-  }-compact2.png?amount=${finalAmount}&addInfo=${encodeURIComponent(
-    `BAN${selectedTable?.id || ''}-${String(selectedTable?.session?.id || '').slice(-6).toUpperCase()}`
-  )}&accountName=${encodeURIComponent(STORE_INFO.vietQr.accountName)}`;
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       {/* Header & Thanh lọc 4 màu trạng thái */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-extrabold text-[#1B4332]">Sơ đồ bàn Phục vụ & POS</h1>
+          <h1 className="text-xl font-extrabold text-[#1B4332]">Sơ đồ bàn Phục vụ (Table Map)</h1>
           <p className="text-xs text-slate-500">
-            Duyệt đơn đầu phiên, xử lý gọi hỗ trợ, xác nhận đã phục vụ, chuyển/gộp bàn và thanh toán
+            Duyệt đơn đầu phiên, xử lý gọi hỗ trợ, xác nhận đã phục vụ (SERVED) và chuyển/gộp bàn real-time
           </p>
         </div>
 
@@ -531,89 +495,24 @@ export default function TableMapPOSPage() {
                 </div>
               )}
 
-              {/* 5. Thanh toán nhanh & Đóng phiên (VietQR / Tiền mặt) */}
+              {/* 5. Tóm tắt tạm tính (Tách bạch với Thu ngân /cashier — Mục 13) */}
               {selectedTable.session && (
-                <div className="rounded-2xl border border-[#1B4332]/20 bg-[#F9F6EE] p-4 space-y-3">
+                <div className="rounded-2xl border border-[#1B4332]/20 bg-[#F9F6EE] p-4 space-y-2">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="font-semibold text-slate-600">Tạm tính</span>
-                    <span className="font-bold text-slate-900">
+                    <span className="font-semibold text-slate-600">Tạm tính phiên bàn</span>
+                    <span className="text-base font-extrabold text-[#1B4332]">
                       {selectedTable.billTotal.toLocaleString('vi-VN')}đ
                     </span>
                   </div>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={voucherCode}
-                      onChange={(e) => setVoucherCode(e.target.value)}
-                      placeholder="Mã giảm giá (TOTALE10 / GIAM15K)"
-                      className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleApplyVoucher}
-                      className="min-h-[40px] rounded-xl bg-slate-800 px-3.5 text-xs font-bold text-white"
-                    >
-                      Áp dụng
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-extrabold text-[#1B4332]">
-                    <span>Tổng thanh toán</span>
-                    <span>{finalAmount.toLocaleString('vi-VN')}đ</span>
-                  </div>
-
-                  <div className="flex gap-2">
-                    {[
-                      { id: 'VIETQR', label: 'VietQR' },
-                      { id: 'CASH', label: 'Tiền mặt' },
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setPaymentMethod(m.id)}
-                        className={`min-h-[40px] flex-1 rounded-xl border text-xs font-bold ${
-                          paymentMethod === m.id
-                            ? 'border-[#1B4332] bg-[#1B4332] text-white'
-                            : 'border-slate-200 bg-white text-slate-700'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {paymentMethod === 'VIETQR' && finalAmount > 0 && (
-                    <div className="flex flex-col items-center rounded-2xl bg-white p-3">
-                      <div className="mb-1 flex items-center gap-1 text-xs font-bold text-[#1B4332]">
-                        <QrCode className="h-3.5 w-3.5" />
-                        Quét mã VietQR động
-                      </div>
-                      <img
-                        src={vietQrUrl}
-                        alt="VietQR"
-                        className="h-44 w-44 rounded-xl object-contain"
-                      />
+                  {selectedTable.pendingRequests.includes(SERVICE_REQUEST.REQUEST_PAYMENT) && (
+                    <div className="flex items-center gap-2 rounded-xl bg-rose-100 px-3 py-2 text-xs font-bold text-rose-800">
+                      <CreditCard className="h-4 w-4 shrink-0" />
+                      <span>
+                        Khách đang yêu cầu thanh toán — Thu ngân xử lý thu tiền & đóng phiên tại
+                        màn hình Thu ngân (/cashier).
+                      </span>
                     </div>
                   )}
-
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700"
-                    >
-                      <Printer className="h-4 w-4" />
-                      In bill
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCloseSession}
-                      className="min-h-[44px] flex-1 rounded-xl bg-[#1B4332] text-xs font-extrabold text-white hover:bg-[#143326]"
-                    >
-                      Xác nhận thanh toán & Đóng phiên
-                    </button>
-                  </div>
                 </div>
               )}
             </div>

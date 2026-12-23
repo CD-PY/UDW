@@ -39,14 +39,30 @@ const ITEM_STATUS_UI = {
   },
 };
 
-function getRemainingCooldown(key) {
+function getRemainingFromTimestamp(tsValue, cooldownSeconds = COOLDOWN_SECONDS) {
+  if (!tsValue) return 0;
+  let ms = 0;
+  if (typeof tsValue?.toMillis === 'function') {
+    ms = tsValue.toMillis();
+  } else if (typeof tsValue === 'string' || typeof tsValue === 'number') {
+    ms = new Date(tsValue).getTime();
+  }
+  if (!ms || Number.isNaN(ms)) return 0;
+  const left = Math.ceil((ms + cooldownSeconds * 1000 - Date.now()) / 1000);
+  return left > 0 ? left : 0;
+}
+
+function getRemainingCooldown(key, serverTsValue = null) {
+  let localLeft = 0;
   try {
     const until = Number(localStorage.getItem(key) || 0);
     const left = Math.ceil((until - Date.now()) / 1000);
-    return left > 0 ? left : 0;
+    localLeft = left > 0 ? left : 0;
   } catch {
-    return 0;
+    localLeft = 0;
   }
+  const serverLeft = getRemainingFromTimestamp(serverTsValue, COOLDOWN_SECONDS);
+  return Math.max(localLeft, serverLeft);
 }
 
 export default function OrderStatusPage() {
@@ -54,21 +70,18 @@ export default function OrderStatusPage() {
   const [searchParams] = useSearchParams();
   const tokenParam = searchParams.get('token') || '';
 
-  const { tables, sessions, orders, cancelPendingItem, sendServiceRequest } = useSessionStore();
+  const {
+    tables,
+    sessions,
+    orders,
+    currentUid,
+    cancelOwnItem,
+    sendServiceRequest,
+    subscribeCustomerRealtime,
+  } = useSessionStore();
 
   const staffCooldownKey = `udw_cd_staff_${tableId}`;
   const payCooldownKey = `udw_cd_pay_${tableId}`;
-
-  const [staffCooldown, setStaffCooldown] = useState(() => getRemainingCooldown(staffCooldownKey));
-  const [payCooldown, setPayCooldown] = useState(() => getRemainingCooldown(payCooldownKey));
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setStaffCooldown(getRemainingCooldown(staffCooldownKey));
-      setPayCooldown(getRemainingCooldown(payCooldownKey));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [staffCooldownKey, payCooldownKey]);
 
   const currentTable = useMemo(
     () => tables.find((t) => String(t.id) === String(tableId)),
@@ -81,6 +94,31 @@ export default function OrderStatusPage() {
     }
     return sessions.find((s) => String(s.tableId) === String(tableId));
   }, [currentTable, sessions, tableId]);
+
+  const [staffCooldown, setStaffCooldown] = useState(() =>
+    getRemainingCooldown(staffCooldownKey, currentTable?.lastCallStaffAt)
+  );
+  const [payCooldown, setPayCooldown] = useState(() =>
+    getRemainingCooldown(payCooldownKey, currentTable?.lastPaymentRequestAt)
+  );
+
+  // Lắng nghe Firestore real-time cho bàn, phiên và đơn hàng của phiên
+  useEffect(() => {
+    return subscribeCustomerRealtime(tableId, currentSession?.id);
+  }, [tableId, currentSession?.id, subscribeCustomerRealtime]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setStaffCooldown(getRemainingCooldown(staffCooldownKey, currentTable?.lastCallStaffAt));
+      setPayCooldown(getRemainingCooldown(payCooldownKey, currentTable?.lastPaymentRequestAt));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [
+    staffCooldownKey,
+    payCooldownKey,
+    currentTable?.lastCallStaffAt,
+    currentTable?.lastPaymentRequestAt,
+  ]);
 
   const tableOrders = useMemo(() => {
     const list = currentSession
@@ -135,7 +173,7 @@ export default function OrderStatusPage() {
 
   const handleCancelItem = async (orderId, item) => {
     try {
-      await cancelPendingItem(orderId, item.itemKey, 'Khách tự hủy');
+      await cancelOwnItem(orderId, item.itemKey, 'Khách tự hủy');
       toast.success(`Đã hủy món "${item.name}"`);
     } catch (err) {
       toast.error(err?.message || 'Không thể hủy món này.');
@@ -265,7 +303,10 @@ export default function OrderStatusPage() {
                     };
                     const qty = Number(item.qty ?? item.quantity ?? 1);
                     const unit = Number(item.unitPrice ?? item.price ?? 0);
-                    const canSelfCancel = statusKey === ORDER_STATUS.PENDING && !isClosed;
+                    const canSelfCancel =
+                      statusKey === ORDER_STATUS.PENDING &&
+                      !isClosed &&
+                      (!order.createdByUid || !currentUid || order.createdByUid === currentUid);
 
                     return (
                       <li key={item.itemKey || i} className="py-3 first:pt-0 last:pb-0">
