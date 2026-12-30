@@ -8,7 +8,6 @@ import OrderMenuPage from '../pages/customer/OrderMenuPage';
 import OrderStatusPage from '../pages/customer/OrderStatusPage';
 import KitchenKDSPage from '../pages/kitchen/KitchenKDSPage';
 import TableMapPOSPage from '../pages/staff/TableMapPOSPage';
-import CashierPOSPage from '../pages/cashier/CashierPOSPage';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import MenuManagerPage from '../pages/admin/MenuManagerPage';
 import QRTableManagerPage from '../pages/admin/QRTableManagerPage';

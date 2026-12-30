@@ -10,11 +10,6 @@ export const KITCHEN_STATION = {
   KITCHEN: 'KITCHEN',
 };
 
-export const KITCHEN_STATION = {
-  DRINK: 'DRINK',
-  KITCHEN: 'KITCHEN',
-};
-
 export const ORDER_STATUS = {
   PENDING: 'pending',
   PREPARING: 'preparing',

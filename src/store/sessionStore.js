@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import { INITIAL_ORDERS, INITIAL_SESSIONS, TABLES } from '../data/mockData';
 import { realtimeService } from '../api/client';
 import { isFirebaseConfigured } from '../config/firebase';
-import { ORDER_STATUS } from '../services/firestoreService';
+import { COLLECTIONS, ORDER_STATUS, subscribeCollection } from '../services/firestoreService';
 import {
   SESSION_STATUS,
   SERVICE_REQUEST,
@@ -13,15 +13,20 @@ import {
   generateTableToken,
   openOrJoinFirestoreSession,
   sendFirestoreServiceRequest,
+  subscribeSessionDoc,
+  subscribeSessionOrders,
+  subscribeTableDoc,
 } from '../services/sessionService';
 import {
   approveFirestoreFirstOrder,
-  cancelFirestorePendingItem,
+  cancelOwnItem as cancelFirestoreOwnItem,
   computeOrderTotal,
   createFirestoreOrderBatch,
   createItemKey,
   extractActiveStatuses,
   markFirestoreItemServed,
+  rejectFirestorePendingOrders,
+  resolveFirestoreTableRequest,
   transferOrMergeFirestoreTable,
 } from '../services/orderService';
 
@@ -46,6 +51,73 @@ export const useSessionStore = create(
           orders: payload.orders ?? state.orders,
           reviews: payload.reviews ?? state.reviews,
         }));
+      },
+
+      /**
+       * Lắng nghe Firestore real-time cho màn hình Phục vụ (/staff, /staff/tables):
+       * tables + sessions + orders.
+       */
+      subscribeFirestoreRealtime: () => {
+        if (!isFirebaseConfigured) return () => {};
+        const unsubTables = subscribeCollection(COLLECTIONS.TABLES, (tables) => {
+          set({ tables });
+        });
+        const unsubSessions = subscribeCollection(COLLECTIONS.SESSIONS, (sessions) => {
+          set({ sessions });
+        });
+        const unsubOrders = subscribeCollection(COLLECTIONS.ORDERS, (orders) => {
+          set({ orders });
+        });
+        return () => {
+          unsubTables();
+          unsubSessions();
+          unsubOrders();
+        };
+      },
+
+      /**
+       * Lắng nghe Firestore real-time khoanh vùng cho màn hình Khách hàng (/order/:tableId/status).
+       */
+      subscribeCustomerRealtime: (tableId, sessionId) => {
+        if (!isFirebaseConfigured) return () => {};
+        const unsubs = [];
+        if (tableId) {
+          unsubs.push(
+            subscribeTableDoc(tableId, (tableDoc) => {
+              set((state) => ({
+                tables: state.tables.some((t) => String(t.id) === String(tableDoc.id))
+                  ? state.tables.map((t) =>
+                      String(t.id) === String(tableDoc.id) ? { ...t, ...tableDoc } : t
+                    )
+                  : [...state.tables, tableDoc],
+              }));
+            })
+          );
+        }
+        if (sessionId) {
+          unsubs.push(
+            subscribeSessionDoc(sessionId, (sessionDoc) => {
+              set((state) => ({
+                sessions: state.sessions.some((s) => s.id === sessionDoc.id)
+                  ? state.sessions.map((s) =>
+                      s.id === sessionDoc.id ? { ...s, ...sessionDoc } : s
+                    )
+                  : [sessionDoc, ...state.sessions],
+              }));
+            })
+          );
+          unsubs.push(
+            subscribeSessionOrders(sessionId, (sessionOrders) => {
+              set((state) => ({
+                orders: [
+                  ...sessionOrders,
+                  ...state.orders.filter((o) => o.sessionId !== sessionId),
+                ],
+              }));
+            })
+          );
+        }
+        return () => unsubs.forEach((u) => u());
       },
 
       /**
@@ -277,16 +349,20 @@ export const useSessionStore = create(
       },
 
       /**
-       * Khách tự hủy 1 món khi đang PENDING (BR-03).
+       * Khách tự hủy 1 món do chính mình tạo khi đang PENDING (BR-03 / FR-07).
        */
-      cancelPendingItem: async (orderId, itemKey, reason = 'Khách tự hủy') => {
+      cancelOwnItem: async (orderId, itemKey, reason = 'Khách tự hủy') => {
+        const uid = get().currentUid || (await ensureAnonymousAuth());
         if (isFirebaseConfigured) {
-          await cancelFirestorePendingItem(orderId, itemKey, reason);
+          await cancelFirestoreOwnItem(orderId, itemKey, uid, reason);
         }
 
         const { orders, sessions } = get();
         const order = orders.find((o) => o.id === orderId);
         if (!order) return;
+        if (order.createdByUid && uid && order.createdByUid !== uid) {
+          throw new Error('Bạn chỉ có thể tự hủy món do chính thiết bị của mình đặt.');
+        }
         const target = (order.items || []).find((i) => i.itemKey === itemKey);
         if (!target || target.status !== ORDER_STATUS.PENDING) {
           throw new Error('Món đã được xác nhận hoặc đang chế biến, không thể tự hủy.');
@@ -320,6 +396,10 @@ export const useSessionStore = create(
 
         set({ orders: nextOrders, sessions: nextSessions });
         realtimeService.emit('SESSION_SYNC', { orders: nextOrders, sessions: nextSessions });
+      },
+
+      cancelPendingItem: async (orderId, itemKey, reason = 'Khách tự hủy') => {
+        return get().cancelOwnItem(orderId, itemKey, reason);
       },
 
       /**
@@ -403,6 +483,10 @@ export const useSessionStore = create(
        * Staff từ chối toàn bộ đơn PENDING của phiên chưa xác thực (chống đơn ảo).
        */
       rejectPendingOrders: async (sessionId, tableId) => {
+        if (isFirebaseConfigured) {
+          await rejectFirestorePendingOrders(sessionId, tableId);
+        }
+
         const { sessions, orders, tables } = get();
         const nextOrders = orders.map((o) => {
           if (o.sessionId !== sessionId) return o;
@@ -456,7 +540,11 @@ export const useSessionStore = create(
       /**
        * Staff xác nhận đã xử lý yêu cầu gọi hỗ trợ / thanh toán.
        */
-      resolveTableRequest: (tableId, requestType) => {
+      resolveTableRequest: async (tableId, requestType) => {
+        if (isFirebaseConfigured) {
+          await resolveFirestoreTableRequest(tableId, requestType);
+        }
+
         const { tables } = get();
         const nextTables = tables.map((t) => {
           if (String(t.id) !== String(tableId)) return t;
