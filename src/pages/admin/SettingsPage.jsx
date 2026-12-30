@@ -6,22 +6,17 @@ import { STORE_INFO } from '../../data/mockData';
 import { useSettingsStore } from '../../store/settingsStore';
 
 export default function SettingsPage() {
-  const { kdsConfig, toggleKdsOption } = useSettingsStore();
-  const [form, setForm] = useState({
-    name: STORE_INFO.name,
-    address: STORE_INFO.address,
-    phone: STORE_INFO.phone,
-    website: STORE_INFO.website,
-    bankId: STORE_INFO.vietQr.bankId,
-    accountNo: STORE_INFO.vietQr.accountNo,
-    accountName: STORE_INFO.vietQr.accountName,
-    serviceCooldownSec: 60,
-    staleSessionMin: 120,
-  });
+  const { kdsConfig, toggleKdsOption, storeConfig, saveStoreSettings } = useSettingsStore();
+  const [form, setForm] = useState(storeConfig);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    toast.success('Đã lưu cài đặt quán & cấu hình VietQR');
+    try {
+      await saveStoreSettings(form);
+      toast.success('Đã lưu cài đặt quán, VietQR & cấu hình KDS');
+    } catch (err) {
+      toast.error('Lỗi khi lưu cài đặt: ' + err.message);
+    }
   };
 
   return (
@@ -115,8 +110,8 @@ export default function SettingsPage() {
               <input
                 type="number"
                 min="10"
-                value={form.serviceCooldownSec}
-                onChange={(e) => setForm({ ...form, serviceCooldownSec: Number(e.target.value) })}
+                value={form.serviceCooldownSeconds}
+                onChange={(e) => setForm({ ...form, serviceCooldownSeconds: Number(e.target.value) })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#1B4332]"
               />
             </div>
@@ -127,8 +122,8 @@ export default function SettingsPage() {
               <input
                 type="number"
                 min="30"
-                value={form.staleSessionMin}
-                onChange={(e) => setForm({ ...form, staleSessionMin: Number(e.target.value) })}
+                value={form.idleWarningMinutes}
+                onChange={(e) => setForm({ ...form, idleWarningMinutes: Number(e.target.value) })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#1B4332]"
               />
             </div>
