@@ -23,7 +23,7 @@ service cloud.firestore {
     }
 
     function isStaff() {
-      return getUserRole() in ['STAFF', 'CASHIER', 'ADMIN'];
+      return getUserRole() in ['STAFF', 'ADMIN'];
     }
 
     function isKitchen() {
@@ -37,10 +37,15 @@ service cloud.firestore {
         || request.time >= resource.data[field] + duration.value(60, 's');
     }
 
-    // 1. menu_items: Khách xem công khai; chỉ Admin thêm/sửa/xóa
+    // 1. menu_items: Khách xem công khai; Admin toàn quyền; Kitchen chỉ được sửa isAvailable
     match /menu_items/{itemId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (
+          isKitchen()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAvailable', 'updatedAt'])
+        );
     }
 
     // 2. store_config: Khách chỉ đọc được public; private (STK, voucher) chỉ Nhân viên/Admin đọc

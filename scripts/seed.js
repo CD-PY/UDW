@@ -34,18 +34,28 @@ const SEED_TABLES = [
 ];
 
 const SEED_MENU_ITEMS = [
-  { id: 'm1', name: 'Combo Sáng', category: 'combo', price: 49000, station: 'BAR', available: true, isBestSeller: true, sortOrder: 1 },
-  { id: 'm2', name: 'Combo Ăn Trưa', category: 'combo', price: 69000, station: 'KITCHEN', available: true, isBestSeller: false, sortOrder: 2 },
-  { id: 'm3', name: 'Bạc Xỉu', category: 'coffee', price: 26000, station: 'BAR', available: true, isBestSeller: true, sortOrder: 3 },
-  { id: 'm4', name: 'Cà phê đen', category: 'coffee', price: 25000, station: 'BAR', available: true, isBestSeller: false, sortOrder: 4 },
-  { id: 'm5', name: 'Cà phê sữa đá', category: 'coffee', price: 29000, station: 'BAR', available: true, isBestSeller: true, sortOrder: 5 },
-  { id: 'm6', name: 'Trà sữa hương lài', category: 'milktea', price: 35000, station: 'BAR', available: true, isBestSeller: true, sortOrder: 6 },
-  { id: 'm7', name: 'Trà ô long', category: 'milktea', price: 36000, station: 'BAR', available: true, isBestSeller: false, sortOrder: 7 },
-  { id: 'm8', name: 'Trà đào cam sả', category: 'tea', price: 38000, station: 'BAR', available: true, isBestSeller: true, sortOrder: 8 },
-  { id: 'm9', name: 'Đá xay Matcha', category: 'iceblend', price: 45000, station: 'BAR', available: true, isBestSeller: false, sortOrder: 9 },
-  { id: 'm10', name: 'Tiramisu', category: 'cake', price: 55000, station: 'KITCHEN', available: true, isBestSeller: false, sortOrder: 10 },
-  { id: 'm11', name: 'Bánh Croissant', category: 'cake', price: 32000, station: 'KITCHEN', available: true, isBestSeller: false, sortOrder: 11 },
-  { id: 'm12', name: 'Dimsum thập cẩm', category: 'food', price: 59000, station: 'KITCHEN', available: true, isBestSeller: true, sortOrder: 12 },
+  { id: 'm1', name: 'Combo Sáng', category: 'combo', price: 49000, station: 'BAR', isAvailable: true, isBestSeller: true, sortOrder: 1 },
+  { id: 'm2', name: 'Combo Ăn Trưa', category: 'combo', price: 69000, station: 'KITCHEN', isAvailable: true, isBestSeller: false, sortOrder: 2 },
+  { id: 'm3', name: 'Bạc Xỉu', category: 'coffee', price: 26000, station: 'BAR', isAvailable: true, isBestSeller: true, sortOrder: 3 },
+  { id: 'm4', name: 'Cà phê đen', category: 'coffee', price: 25000, station: 'BAR', isAvailable: true, isBestSeller: false, sortOrder: 4 },
+  { id: 'm5', name: 'Cà phê sữa đá', category: 'coffee', price: 29000, station: 'BAR', isAvailable: true, isBestSeller: true, sortOrder: 5 },
+  { id: 'm6', name: 'Trà sữa hương lài', category: 'milktea', price: 35000, station: 'BAR', isAvailable: true, isBestSeller: true, sortOrder: 6 },
+  { id: 'm7', name: 'Trà ô long', category: 'milktea', price: 36000, station: 'BAR', isAvailable: true, isBestSeller: false, sortOrder: 7 },
+  { id: 'm8', name: 'Trà đào cam sả', category: 'tea', price: 38000, station: 'BAR', isAvailable: true, isBestSeller: true, sortOrder: 8 },
+  { id: 'm9', name: 'Đá xay Matcha', category: 'iceblend', price: 45000, station: 'BAR', isAvailable: true, isBestSeller: false, sortOrder: 9 },
+  { id: 'm10', name: 'Tiramisu', category: 'cake', price: 55000, station: 'KITCHEN', isAvailable: true, isBestSeller: false, sortOrder: 10 },
+  { id: 'm11', name: 'Bánh Croissant', category: 'cake', price: 32000, station: 'KITCHEN', isAvailable: true, isBestSeller: false, sortOrder: 11 },
+  { id: 'm12', name: 'Dimsum thập cẩm', category: 'food', price: 59000, station: 'KITCHEN', isAvailable: true, isBestSeller: true, sortOrder: 12 },
+];
+
+const SEED_CATEGORIES = [
+  { id: 'combo', name: 'Combo Ưu Đãi', sortOrder: 1 },
+  { id: 'coffee', name: 'Cà phê', sortOrder: 2 },
+  { id: 'milktea', name: 'Trà sữa', sortOrder: 3 },
+  { id: 'tea', name: 'Trà trái cây', sortOrder: 4 },
+  { id: 'iceblend', name: 'Đá xay', sortOrder: 5 },
+  { id: 'cake', name: 'Bánh ngọt', sortOrder: 6 },
+  { id: 'food', name: 'Dimsum', sortOrder: 7 },
 ];
 
 async function runSeed() {
@@ -69,10 +79,11 @@ async function runSeed() {
 
   await setDoc(doc(db, 'store_config', 'public'), {
     storeName: 'ToTale Coffee Tea (T.C.T)',
-    openTime: '07:00',
+    openTime: '06:30',
     closeTime: '22:30',
     serviceCooldownSeconds: 60,
     idleWarningMinutes: 30,
+    categories: SEED_CATEGORIES,
     kitchenConfig: {
       twoTapMode: true,
       showStationFilter: true,

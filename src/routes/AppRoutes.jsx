@@ -32,6 +32,7 @@ export default function AppRoutes() {
 
       {/* Public: Đăng nhập nội bộ & Khách quét QR gọi món / Đặt trước */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/noi-bo" element={<LoginPage />} />
       <Route path="/order" element={<OrderMenuPage />} />
       <Route path="/pre-order" element={<OrderMenuPage />} />
       <Route path="/order/:tableId" element={<OrderMenuPage />} />

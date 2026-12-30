@@ -9,13 +9,14 @@ export default function Navbar() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isAdminPage = pathname.startsWith('/admin');
+  const isCustomerPage = pathname.startsWith('/order') || pathname.startsWith('/pre-order');
   const tableMatch = pathname.match(/^\/order\/([^/]+)/);
   const qrTableId = tableMatch?.[1];
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     setMenuOpen(false);
-    await logout();
+    logout();
     navigate('/login');
   };
 
@@ -54,11 +55,6 @@ export default function Navbar() {
           )}
           {isAuthenticated && user?.role === ROLES.STAFF && (
             <Link to="/staff" className="hover:text-[#1B4332]">
-              Phục vụ
-            </Link>
-          )}
-          {isAuthenticated && user?.role === ROLES.CASHIER && (
-            <Link to="/cashier" className="hover:text-[#1B4332]">
               Thu ngân (POS)
             </Link>
           )}
@@ -71,7 +67,24 @@ export default function Navbar() {
         )}
 
         <div className="relative flex items-center gap-3">
-          {isAuthenticated && user ? (
+          {isCustomerPage ? (
+            qrTableId ? (
+              <Link
+                to={`/order/${qrTableId}/status`}
+                className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#143326]"
+              >
+                Thực đơn
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('udw-open-preorder-lookup'))}
+                className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#143326]"
+              >
+                Thực đơn
+              </button>
+            )
+          ) : isAuthenticated && user ? (
             <>
               <button
                 type="button"
@@ -96,8 +109,6 @@ export default function Navbar() {
                 </div>
               )}
             </>
-          ) : qrTableId ? (
-            <div className="h-9 w-9" />
           ) : (
             <Link
               to="/login"
