@@ -40,7 +40,7 @@ export default function LoginPage() {
           />
           <h1 className="text-xl font-bold text-[#1B4332]">{STORE_INFO.shortName}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Đăng nhập nội bộ (Quản trị, Thu ngân, Phục vụ, Bếp)
+            Đăng nhập nội bộ (Quản trị, Nhân viên, Bếp)
           </p>
         </div>
 
@@ -57,7 +57,7 @@ export default function LoginPage() {
               placeholder={
                 isFirebaseConfigured
                   ? 'nhanvien@totalecoffee.vn'
-                  : 'admin / staff / cashier / kitchen'
+                  : 'admin / staff / kitchen'
               }
               required
             />
@@ -86,8 +86,7 @@ export default function LoginPage() {
               Chế độ Demo (chưa cấu hình .env Firebase — mật khẩu: 123):
             </p>
             <p>• admin — Quản trị viên</p>
-            <p>• staff — Nhân viên Phục vụ</p>
-            <p>• cashier — Thu ngân</p>
+            <p>• staff — Nhân viên (Phục vụ & Thu ngân)</p>
             <p>• kitchen — Bếp trưởng / Barista</p>
           </div>
         )}

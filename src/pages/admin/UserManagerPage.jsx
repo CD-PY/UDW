@@ -65,8 +65,7 @@ const INITIAL_USERS = [
 
 const ROLE_LABELS = {
   [ROLES.ADMIN]: 'Quản lý / Admin',
-  [ROLES.STAFF]: 'Phục vụ',
-  [ROLES.CASHIER]: 'Thu ngân',
+  [ROLES.STAFF]: 'Nhân viên (Phục vụ & Thu ngân)',
   [ROLES.KITCHEN]: 'Bếp / Quầy Bar',
 };
 
@@ -236,8 +235,7 @@ export default function UserManagerPage() {
                   className="rounded-xl border border-slate-200 bg-[#F9F6EE] px-2.5 py-1.5 text-xs font-medium text-[#1B4332] outline-none focus:border-[#1B4332] disabled:opacity-60"
                   title="Đổi vai trò"
                 >
-                  <option value={ROLES.STAFF}>Phục vụ</option>
-                  <option value={ROLES.CASHIER}>Thu ngân</option>
+                  <option value={ROLES.STAFF}>Nhân viên (Phục vụ & Thu ngân)</option>
                   <option value={ROLES.KITCHEN}>Bếp / Quầy Bar</option>
                   <option value={ROLES.ADMIN}>Quản lý / Admin</option>
                 </select>
@@ -328,8 +326,7 @@ export default function UserManagerPage() {
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-[#1B4332]"
                 >
-                  <option value={ROLES.STAFF}>Phục vụ</option>
-                  <option value={ROLES.CASHIER}>Thu ngân</option>
+                  <option value={ROLES.STAFF}>Nhân viên (Phục vụ & Thu ngân)</option>
                   <option value={ROLES.KITCHEN}>Bếp / Quầy Bar</option>
                   <option value={ROLES.ADMIN}>Quản lý / Admin</option>
                 </select>

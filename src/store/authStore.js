@@ -6,13 +6,12 @@ import { MOCK_USERS, ROLES } from '../data/mockData';
 
 const STORAGE_KEY = 'udw_auth_user';
 
-/** Chuẩn hóa role từ Firestore (UPPER_SNAKE) hoặc mock về hằng ROLES */
+/** Chuẩn hóa role từ Firestore (UPPER_SNAKE) hoặc mock về hằng ROLES (4 vai trò) */
 export function normalizeRole(role) {
   const val = String(role || '').toLowerCase();
   if (val === 'admin') return ROLES.ADMIN;
-  if (val === 'staff') return ROLES.STAFF;
+  if (val === 'staff' || val === 'cashier') return ROLES.STAFF;
   if (val === 'kitchen') return ROLES.KITCHEN;
-  if (val === 'cashier') return ROLES.CASHIER;
   return null;
 }
 
@@ -27,7 +26,6 @@ export function getHomeRouteByRole(role) {
   const normalized = normalizeRole(role);
   if (normalized === ROLES.KITCHEN) return '/kitchen';
   if (normalized === ROLES.STAFF) return '/staff';
-  if (normalized === ROLES.CASHIER) return '/cashier';
   if (normalized === ROLES.ADMIN) return '/admin';
   return '/order/1';
 }
