@@ -1,19 +1,19 @@
 # Trạng thái hiện tại của dự án (Current Status)
 
-**Cập nhật lần cuối:** 2026-12-18  
+**Cập nhật lần cuối:** 2026-12-23  
 **Hạn hoàn thành dự án:** `19/01/2027`
 
 ## 1. Hạ tầng & Tài liệu đã hoàn thành
-- [x] Khởi tạo Git (`https://github.com/CD-PY/UDW.git`), thiết lập nhánh `main` và `dev`.
-- [x] Khởi tạo Vite + ReactJS + Tailwind CSS v4 + React Router DOM + Zustand + Lucide React + `qrcode.react` + `recharts` + `react-hot-toast`.
-- [x] Hợp nhất đặc tả **SRS V1.1** (`UDW_SRS_V1_1.docx`) và đồng bộ `docs/SRS.md`, `docs/BUSINESS_RULES.md`, `docs/DATA_CONTRACT.md`, `docs/MASTER_PLAN.md`, `AGENTS.md`.
-- [x] Đóng băng Schema 6 collection Firestore & enum `UPPER_SNAKE`.
+- [x] Khởi tạo Git (`https://github.com/CD-PY/UDW.git`), đồng bộ nhánh `main` và `dev`.
+- [x] Khởi tạo Vite + ReactJS + Tailwind CSS v4 + React Router DOM + Zustand + Firebase (`^13.5.1`) + Lucide React + `qrcode.react` + `recharts` + `react-hot-toast`.
+- [x] Đồng bộ bộ tài liệu chuẩn theo **Master Plan 18 mục (4 vai trò)** và **SRS V1.1.1 (KDS cấu hình linh hoạt)**: `docs/MASTER_PLAN.md`, `docs/SRS.md`, `docs/DATA_CONTRACT.md`, `docs/BUSINESS_RULES.md`, `AGENTS.md`.
 
-## 2. Trạng thái Code (Starter Skeleton)
-- **Shared (`api/`, `components/`, `data/`, `store/`, `routes/`):** Đang ở mức starter mock (`BroadcastChannel`, `mockData.js` bản 3 role cũ); cần nâng cấp lên Firebase SDK + 5 role & schema V1.1.
-- **Các phân hệ Pages (`auth/`, `customer/`, `kitchen/`, `staff/`, `admin/`):** Có khung starter UI ban đầu; chưa nối Firestore và chưa có `/cashier`, `/admin/users`, `/admin/promotions`, `/admin/settings`.
-
-## 3. Việc cần làm tiếp theo (Theo Master Plan GĐ1)
-- [ ] **Châu Tuấn Kiệt:** Thiết lập Firebase project, Firestore Security Rules, seed data, nâng cấp `DATA_CONTRACT` / `src/data/mockData.js` & `src/api/` theo chuẩn V1.1.
-- [ ] **Nguyễn Văn Hiếu:** Nâng cấp `/login` & `ProtectedRoute` cho 5 vai trò (`STAFF`, `KITCHEN`, `CASHIER`, `ADMIN`), xây dựng `/admin/users` và `/admin/menu` (CRUD + bật/tắt hết món).
-- [ ] **Trần Nhật Tân:** Xây dựng luồng Quét QR & Phiên bàn (`/order/:tableId?token=...`), thực đơn Mobile-first với Modal tùy chỉnh món và luồng Gọi món trực tiếp kèm **Undo 5s**.
+## 2. Tiến độ thực tế theo Giai đoạn
+- **Giai đoạn 1 (~90%):**
+  - Đã hoàn thành luồng Khách hàng (PR #17 — Tân) và luồng Auth + `/admin/users` + `/admin/menu` Firestore (nhánh `feat/phase1-hieu-auth-admin` — Hiếu).
+  - Còn thiếu: seed script (`Issue #2`) & hoàn thiện `firestore.rules` v2 (`Issue #3` — Kiệt) + chia sẻ `.env` Firebase chung.
+- **Giai đoạn 2 (~45%):**
+  - Đã có khung UI cho KDS (`/kitchen`), Nhân viên (`/staff`), QR/Settings (`/admin/tables`, `/admin/settings`), nhưng đa số còn dùng dữ liệu mock cục bộ, cần nối Firestore `onSnapshot` thật.
+  - Theo Master Plan mới: gộp Phục vụ + Thu ngân thành 1 vai trò **Nhân viên (`STAFF`)** do **Trần Nhật Tân** phụ trách tại `/staff/tables` & `/cashier`; **Nguyễn Văn Hiếu** tập trung hoàn thiện KDS linh hoạt (`/kitchen`), kiểm thử E2E và Deploy Production.
+- **Giai đoạn 3 (~15%):**
+  - Mới có khung UI tĩnh cho Dashboard & Khuyến mãi; Đánh giá 1–5 sao, AI, E2E Test & Deploy Production triển khai sau khi hoàn tất GĐ2.

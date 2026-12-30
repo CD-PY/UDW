@@ -32,7 +32,7 @@
   - Nút **Gọi nhân viên** (`CALL_STAFF`) và **Yêu cầu thanh toán** (`REQUEST_PAYMENT`) có cooldown `serviceCooldownSeconds` (mặc định 60 giây) tính riêng từng nút, lưu ở `tables` (`lastCallStaffAt`, `lastPaymentRequestAt`) và được Firestore Rules kiểm tra để F5 hoặc đổi thiết bị không vượt qua được.
 
 - **BR-06 (Đóng phiên & Khóa mã cũ):**
-  - Khi `CASHIER` (hoặc `ADMIN`) xác nhận thanh toán: `session.status = CLOSED`, `table.status = AVAILABLE`, sinh mới `currentToken`, các món `SERVED` → `PAID`.
+  - Khi Nhân viên (`STAFF`) hoặc `ADMIN` xác nhận thanh toán: `session.status = CLOSED`, `table.status = AVAILABLE`, sinh mới `currentToken`, các món `SERVED` → `PAID`.
   - Khách còn mở trang chỉ xem được ở chế độ chỉ đọc và thấy màn hình cảm ơn.
 
 - **BR-07 (Chuyển bàn & Gộp bàn):**
@@ -51,7 +51,7 @@
 
 - **BR-10 (Phiên không hoạt động):**
   - `lastActivityAt` cập nhật khi có đợt mới, đổi trạng thái hoặc yêu cầu hỗ trợ.
-  - Sau `idleWarningMinutes` (mặc định 120 phút), sơ đồ bàn hiển thị cảnh báo phiên treo; không tự đóng, Thu ngân hoặc `ADMIN` đóng thủ công.
+  - Sau `idleWarningMinutes` (mặc định 120 phút), sơ đồ bàn hiển thị cảnh báo phiên treo; không tự đóng, Nhân viên (`STAFF`) hoặc `ADMIN` đóng thủ công.
 
 ---
 

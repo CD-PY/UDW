@@ -38,7 +38,7 @@
 ## 2. Chuẩn Schema & Enum bắt buộc (SRS V1.1)
 Mọi code và dữ liệu mới phải tuân thủ tuyệt đối `docs/DATA_CONTRACT.md` và `docs/BUSINESS_RULES.md`:
 - **Enum `UPPER_SNAKE`:**
-  - `Role`: `CUSTOMER` (logic, Anonymous Auth), `STAFF`, `KITCHEN`, `CASHIER`, `ADMIN`.
+  - `Role`: `CUSTOMER` (logic, Anonymous Auth), `STAFF` (gộp Phục vụ & Thu ngân), `KITCHEN`, `ADMIN`.
   - `TableStatus`: `AVAILABLE`, `OCCUPIED`, `ASSISTANCE`, `PAYMENT_REQUESTED`.
   - `SessionStatus`: `OPEN`, `CLOSED`.
   - `ItemStatus`: `PENDING`, `CONFIRMED`, `PREPARING`, `READY`, `SERVED`, `PAID`, `CANCELLED` (lưu ở `orders.items[].status`, kèm `activeStatuses` ở cấp đợt).
@@ -53,9 +53,8 @@ Mọi code và dữ liệu mới phải tuân thủ tuyệt đối `docs/DATA_CO
 - Chỉ sửa code trong thư mục phân hệ được giao thuộc `src/pages/`:
   - `src/pages/auth/`
   - `src/pages/customer/`
-  - `src/pages/staff/`
+  - `src/pages/staff/` (gộp Phục vụ & Thu ngân)
   - `src/pages/kitchen/`
-  - `src/pages/cashier/`
   - `src/pages/admin/`
 - Các file dùng chung (`src/api/*`, `src/data/mockData.js`, `src/store/*`, `src/components/*`, `src/routes/*`) cần thống nhất trước khi chỉnh sửa.
 - Cập nhật `docs/CURRENT_STATUS.md` khi hoàn thành đầu việc.

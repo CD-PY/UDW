@@ -77,9 +77,9 @@ git push -u origin feat/<ten-ngan-theo-issue>
 
 1. **Khóa nhánh `main` và `dev`:** Không code trực tiếp trên `main` hay `dev`. Mọi thay đổi đều đi qua nhánh `feat/*` + PR.
 2. **Ai giữ thư mục nào, chỉ sửa thư mục đó:**
-   - `src/pages/customer/` & `src/pages/staff/` → Trần Nhật Tân
-   - `src/pages/auth/`, `src/pages/kitchen/`, `src/pages/cashier/`, `src/pages/admin/MenuManagerPage.jsx`, `UserManagerPage.jsx` → Nguyễn Văn Hiếu
-   - `src/api/firebase.js`, `firestore.rules`, `src/pages/admin/QRTableManagerPage.jsx`, `AdminDashboardPage.jsx`, `SettingsPage.jsx`, `PromotionsPage.jsx` → Châu Tuấn Kiệt
+   - `src/pages/customer/` & `src/pages/staff/` (gộp Phục vụ & Thu ngân) → Trần Nhật Tân
+   - `src/pages/auth/`, `src/pages/kitchen/`, `src/pages/admin/MenuManagerPage.jsx`, `UserManagerPage.jsx` → Nguyễn Văn Hiếu
+   - `src/config/firebase.js`, `firestore.rules`, `src/pages/admin/QRTableManagerPage.jsx`, `AdminDashboardPage.jsx`, `SettingsPage.jsx`, `PromotionsPage.jsx` → Châu Tuấn Kiệt
 3. **File dùng chung (`src/api/*`, `src/data/*`, `src/store/*`, `src/routes/*`, `src/components/*`):** Báo 1 câu trên nhóm trước khi sửa, làm PR nhỏ và merge vào `dev` sớm trong ngày để mọi người `git pull origin dev`.
 4. **Không đẩy file bí mật / file Office:** Tuyệt đối không push `.env`, API key, hay các file `.xlsx` / `.docx` (đã chặn sẵn trong `.gitignore`).
 

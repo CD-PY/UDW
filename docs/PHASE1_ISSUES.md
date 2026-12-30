@@ -11,8 +11,8 @@
 | :---: | :--- | :--- | :---: | :--- | :--- |
 | **#1** | Cài Firebase SDK, `.env.example` & Chuẩn hóa Enum/MockData V1.1 | Châu Tuấn Kiệt | Mục 1, 2 | `feat/core-firebase-setup` | *(Làm đầu tiên)* |
 | **#2** | Thiết lập 6 Collection Firestore, Seed Script & Service lõi | Châu Tuấn Kiệt | Mục 2 | `feat/core-firestore-schema` | #1 |
-| **#3** | Viết & Kiểm thử Firestore Security Rules v2 cho 5 vai trò | Châu Tuấn Kiệt | Mục 2 | `feat/core-security-rules` | #2 |
-| **#4** | Nâng cấp Đăng nhập Firebase Auth (`/login`) & `authStore` 5 vai trò | Nguyễn Văn Hiếu | Mục 3 | `feat/auth-roles` | #1 |
+| **#3** | Viết & Kiểm thử Firestore Security Rules v2 cho 4 vai trò | Châu Tuấn Kiệt | Mục 2 | `feat/core-security-rules` | #2 |
+| **#4** | Nâng cấp Đăng nhập Firebase Auth (`/login`) & `authStore` 4 vai trò | Nguyễn Văn Hiếu | Mục 3 | `feat/auth-roles` | #1 |
 | **#5** | Hoàn thiện `ProtectedRoute` & Cập nhật `AppRoutes` theo SRS V1.1 | Nguyễn Văn Hiếu | Mục 3 | `feat/auth-roles` | #4 |
 | **#6** | Xây dựng trang Quản lý tài khoản nhân viên (`/admin/users`) | Nguyễn Văn Hiếu | Mục 3 | `feat/admin-users` | #2, #5 |
 | **#7** | Xây dựng trang Quản lý thực đơn CRUD & Bật/tắt hết món (`/admin/menu`) | Nguyễn Văn Hiếu | Mục 4 | `feat/admin-menu-crud` | #2, #5 |
@@ -68,7 +68,7 @@ Khởi tạo cấu trúc 6 collection lõi trên Firebase Firestore, viết scri
   - `>= 6` bàn (`T01` → `T06`) có `currentToken`, `capacity`, `area`, `status: 'AVAILABLE'`.
   - `>= 12` món trong `menu_items` đầy đủ `sizes`, `toppings`, `isAvailable`, `isBestSeller`, `isNew`.
   - `store_config/public` (có `categories[]`, `serviceCooldownSeconds: 60`, `idleWarningMinutes: 120`) và `store_config/private` (cấu hình ngân hàng VietQR mẫu & `vouchers[]`).
-  - Tài liệu `users/{uid}` mẫu cho các vai trò (`ADMIN`, `STAFF`, `KITCHEN`, `CASHIER`).
+  - Tài liệu `users/{uid}` mẫu cho các vai trò (`ADMIN`, `STAFF`, `KITCHEN`).
 - [ ] Bổ sung hàm reset dữ liệu demo và ghi hướng dẫn tạo tài khoản `ADMIN` đầu tiên vào `README.md`.
 
 **Phạm vi file được sửa:**
@@ -80,7 +80,7 @@ Khởi tạo cấu trúc 6 collection lõi trên Firebase Firestore, viết scri
 
 ---
 
-### Issue #3: `[GĐ1][Security] Viết & Kiểm thử Firestore Security Rules v2 cho 5 vai trò`
+### Issue #3: `[GĐ1][Security] Viết & Kiểm thử Firestore Security Rules v2 cho 4 vai trò`
 - **Assignee:** Châu Tuấn Kiệt
 - **Labels:** `phase-1`, `priority: high`, `security`
 - **Branch:** `feat/core-security-rules` (tách từ `dev`)
@@ -108,9 +108,9 @@ Xây dựng `firestore.rules` và `firestore.indexes.json` theo ma trận phân 
 
 ---
 
-## Phần B: Nguyễn Văn Hiếu (Phân quyền 5 vai trò & Quản trị Thực đơn)
+## Phần B: Nguyễn Văn Hiếu (Phân quyền 4 vai trò & Quản trị Thực đơn)
 
-### Issue #4: `[GĐ1][Auth] Nâng cấp Đăng nhập Firebase Auth (/login) & authStore cho 5 vai trò`
+### Issue #4: `[GĐ1][Auth] Nâng cấp Đăng nhập Firebase Auth (/login) & authStore cho 4 vai trò`
 - **Assignee:** Nguyễn Văn Hiếu
 - **Labels:** `phase-1`, `priority: high`, `auth`
 - **Branch:** `feat/auth-roles` (tách từ `dev`)
@@ -123,15 +123,14 @@ Thay thế logic đăng nhập mock trong `authStore.js` và `LoginPage.jsx` b�
 **Checklist triển khai:**
 - [ ] Cập nhật `src/store/authStore.js`:
   - Lắng nghe `onAuthStateChanged` từ Firebase Auth.
-  - Khi đăng nhập, đọc `users/{uid}` để lấy `role` (`STAFF`, `KITCHEN`, `CASHIER`, `ADMIN`), `displayName`, `isActive`.
+  - Khi đăng nhập, đọc `users/{uid}` để lấy `role` (`STAFF`, `KITCHEN`, `ADMIN`), `displayName`, `isActive`.
   - Nếu `isActive === false` → tự động `signOut()`, báo lỗi "Tài khoản đã bị khóa".
 - [ ] Cập nhật `src/pages/auth/LoginPage.jsx`:
   - Form đăng nhập Email + Mật khẩu (bỏ đăng nhập username/password mock, bỏ OTP SĐT).
   - Sau khi đăng nhập thành công, tự động điều hướng theo vai trò:
-    - `STAFF` → `/staff/tables`
+    - `STAFF` → `/staff` (gộp Phục vụ & Thu ngân)
     - `KITCHEN` → `/kitchen`
-    - `CASHIER` → `/cashier`
-    - `ADMIN` → `/admin/dashboard`
+    - `ADMIN` → `/admin`
 - [ ] Cập nhật nút Đăng xuất ở `Navbar.jsx` gọi `signOut()` của Firebase.
 
 **Phạm vi file được sửa:**
@@ -152,22 +151,21 @@ Thay thế logic đăng nhập mock trong `authStore.js` và `LoginPage.jsx` b�
 - **Liên kết SRS / Master Plan:** Mục 3 | `FR-02.2`
 
 **Mô tả công việc:**
-Cập nhật hệ thống định tuyến khớp bảng Routes của `docs/SRS.md` (V1.1) và chặn truy cập chéo giữa 5 vai trò.
+Cập nhật hệ thống định tuyến khớp bảng Routes của `docs/SRS.md` (V1.1.1) và chặn truy cập chéo giữa 4 vai trò.
 
 **Checklist triển khai:**
 - [ ] Cập nhật `src/routes/ProtectedRoute.jsx`:
   - Hiển thị trạng thái loading trong lúc chờ `onAuthStateChanged` khởi tạo (tránh bị đá nhầm về `/login` khi F5).
   - Chặn người chưa đăng nhập hoặc tài khoản `isActive === false` → chuyển về `/login`.
-  - Cho phép `ADMIN` vào mọi khu vực vận hành (`/staff/tables`, `/kitchen`, `/cashier`, `/admin/*`).
-  - Chặn truy cập chéo (VD: `KITCHEN` vào `/cashier` hoặc `/admin/*`) và hiển thị thông báo/chuyển về đúng trang của vai trò đó.
-- [ ] Cập nhật `src/routes/AppRoutes.jsx` khai báo đủ các route V1.1:
+  - Cho phép `ADMIN` vào mọi khu vực vận hành (`/staff`, `/staff/tables`, `/cashier`, `/kitchen`, `/admin/*`).
+  - Chặn truy cập chéo (VD: `KITCHEN` vào `/staff` hoặc `/admin/*`) và chuyển về đúng trang của vai trò đó.
+- [ ] Cập nhật `src/routes/AppRoutes.jsx` khai báo đủ các route:
   - `/order/:tableId`, `/order/:tableId/status`, `/login`
-  - `/staff/tables`, `/kitchen`, `/cashier`
-  - `/admin/dashboard`, `/admin/menu`, `/admin/tables`, `/admin/users`, `/admin/promotions`, `/admin/settings`
-- [ ] Tạo các file trang placeholder tối thiểu cho route mới (`/cashier`, `/admin/users`, `/admin/promotions`, `/admin/settings`) nếu chưa có để build không lỗi.
+  - `/staff`, `/staff/tables`, `/cashier` (dùng chung cho `STAFF`, `ADMIN`), `/kitchen`
+  - `/admin`, `/admin/dashboard`, `/admin/menu`, `/admin/tables`, `/admin/users`, `/admin/promotions`, `/admin/settings`
 
 **Phạm vi file được sửa:**
-`src/routes/ProtectedRoute.jsx`, `src/routes/AppRoutes.jsx`, `src/pages/cashier/CashierPOSPage.jsx` (placeholder), `src/pages/admin/*` (placeholder nếu thiếu)
+`src/routes/ProtectedRoute.jsx`, `src/routes/AppRoutes.jsx`
 
 **Tiêu chí hoàn thành (DoD):**
 - [ ] Test truy cập chéo giữa 4 vai trò nội bộ và khách chưa đăng nhập đều bị chặn chính xác.
@@ -190,7 +188,7 @@ Xây dựng màn hình `/admin/users` cho phép `ADMIN` tạo tài khoản nhân
 - [ ] Hiển thị bảng danh sách tài khoản từ collection `users` (`displayName`, `email`, `role`, `isActive`, `createdAt`).
 - [ ] Modal **Tạo tài khoản nhân viên mới**:
   - Sử dụng **secondary Firebase App instance** (`initializeApp(config, 'Secondary')`) để gọi `createUserWithEmailAndPassword` nhằm giữ nguyên phiên đăng nhập của Admin (theo `FR-02.3` và rủi ro `R-13`).
-  - Ghi bản ghi tương ứng vào `users/{uid}` với `role` (`STAFF`, `KITCHEN`, `CASHIER`, `ADMIN`) và `isActive: true`.
+  - Ghi bản ghi tương ứng vào `users/{uid}` với `role` (`STAFF`, `KITCHEN`, `ADMIN`) và `isActive: true`.
 - [ ] Cho phép đổi `role` và bật/tắt công tắc `isActive` (khóa/mở khóa tài khoản) trực tiếp trên bảng.
 - [ ] Không cho phép Admin tự khóa chính tài khoản đang đăng nhập của mình.
 
