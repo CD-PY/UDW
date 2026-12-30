@@ -23,7 +23,8 @@ const PERMISSIONS = [
 
 const DEFAULT_ROLE_PERMS = {
   [ROLES.ADMIN]: ['table_manage', 'kitchen_kds', 'cashier_pos', 'menu_edit', 'user_manage'],
-  [ROLES.STAFF]: ['table_manage', 'cashier_pos'],
+  [ROLES.STAFF]: ['table_manage'],
+  [ROLES.CASHIER]: ['cashier_pos'],
   [ROLES.KITCHEN]: ['kitchen_kds'],
 };
 
@@ -51,6 +52,14 @@ const INITIAL_USERS = [
     role: ROLES.KITCHEN,
     active: true,
     permissions: DEFAULT_ROLE_PERMS[ROLES.KITCHEN],
+  },
+  {
+    id: 'u4',
+    name: 'Thu ngân Ca Sáng',
+    email: 'cashier@totalecoffee.vn',
+    role: ROLES.CASHIER,
+    active: true,
+    permissions: DEFAULT_ROLE_PERMS[ROLES.CASHIER],
   },
 ];
 

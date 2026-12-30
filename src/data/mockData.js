@@ -2,6 +2,12 @@ export const ROLES = {
   ADMIN: 'admin',
   STAFF: 'staff',
   KITCHEN: 'kitchen',
+  CASHIER: 'cashier',
+};
+
+export const KITCHEN_STATION = {
+  DRINK: 'DRINK',
+  KITCHEN: 'KITCHEN',
 };
 
 export const KITCHEN_STATION = {

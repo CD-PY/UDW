@@ -80,7 +80,6 @@ export default function QRTableManagerPage() {
 
   useEffect(() => {
     if (!deleteAreaTarget) return;
-    setDeleteCountdown(5);
     const timer = setInterval(() => {
       setDeleteCountdown((prev) => {
         if (prev <= 1) {
@@ -320,6 +319,7 @@ export default function QRTableManagerPage() {
                     type="button"
                     onClick={() => {
                       setAreaModalOpen(false);
+                      setDeleteCountdown(5);
                       setDeleteAreaTarget(editingArea);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 font-medium text-red-600 hover:bg-red-50"

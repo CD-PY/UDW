@@ -9,7 +9,12 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../config/firebase';
-import { COLLECTIONS, ORDER_STATUS } from './firestoreService';
+import {
+  COLLECTIONS,
+  KDS_TOUCH_MODE,
+  ORDER_STATUS,
+  canTransitionOrderStatus,
+} from './firestoreService';
 import {
   SESSION_STATUS,
   TABLE_STATUS_V1,
@@ -397,4 +402,94 @@ export async function transferOrMergeFirestoreTable(sourceTableId, targetTableId
   });
 
   return { mode: 'firestore' };
+}
+
+/**
+ * Cập nhật trạng thái một món trong đợt gọi món bằng Firestore Transaction (BR-03, FR-09.2, FR-09.3).
+ * Hỗ trợ đầy đủ TWO_TAP, ONE_TAP (CONFIRMED -> READY), Undo mục Vừa xong (READY -> PREPARING/CONFIRMED)
+ * và Hủy món kèm lý do bắt buộc (BR-04).
+ */
+export async function updateOrderItemStatus(
+  orderId,
+  itemKey,
+  nextStatus,
+  { touchMode = KDS_TOUCH_MODE.TWO_TAP, allowUndo = false, cancelReason = '' } = {}
+) {
+  if (!isFirebaseConfigured || !db) {
+    return { mode: 'local', orderId, itemKey, status: nextStatus };
+  }
+
+  if (nextStatus === ORDER_STATUS.CANCELLED && !String(cancelReason || '').trim()) {
+    throw new Error('Vui lòng nhập lý do hủy món (BR-04).');
+  }
+
+  const orderRef = doc(db, COLLECTIONS.ORDERS, orderId);
+
+  const result = await runTransaction(db, async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists()) {
+      throw new Error('Không tìm thấy đợt gọi món.');
+    }
+
+    const orderData = orderSnap.data();
+    const items = Array.isArray(orderData.items) ? orderData.items : [];
+    const targetIdx = items.findIndex((i) => i.itemKey === itemKey);
+    if (targetIdx === -1) {
+      throw new Error('Không tìm thấy món cần cập nhật trong đợt.');
+    }
+
+    const targetItem = items[targetIdx];
+    const currentStatus = targetItem.status;
+
+    if (!canTransitionOrderStatus(currentStatus, nextStatus, { touchMode, allowUndo })) {
+      throw new Error(
+        `Không thể chuyển trạng thái món từ ${currentStatus} sang ${nextStatus}.`
+      );
+    }
+
+    const nextItems = items.map((item, idx) =>
+      idx === targetIdx
+        ? {
+            ...item,
+            status: nextStatus,
+            cancelReason:
+              nextStatus === ORDER_STATUS.CANCELLED
+                ? String(cancelReason).trim()
+                : item.cancelReason ?? null,
+          }
+        : item
+    );
+
+    const nextActiveStatuses = extractActiveStatuses(nextItems);
+
+    tx.update(orderRef, {
+      items: nextItems,
+      activeStatuses: nextActiveStatuses,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (orderData.sessionId) {
+      const sessionRef = doc(db, COLLECTIONS.SESSIONS, orderData.sessionId);
+      const sessionSnap = await tx.get(sessionRef);
+      if (sessionSnap.exists()) {
+        const sData = sessionSnap.data();
+        const updates = { lastActivityAt: serverTimestamp() };
+        if (nextStatus === ORDER_STATUS.CANCELLED && currentStatus !== ORDER_STATUS.CANCELLED) {
+          const itemAmount =
+            Number(targetItem.unitPrice ?? targetItem.price ?? 0) *
+            Number(targetItem.qty ?? targetItem.quantity ?? 1);
+          const nextSubtotal = Math.max(0, Number(sData.subtotal || 0) - itemAmount);
+          const discountAmount = Math.min(nextSubtotal, Number(sData.discountAmount || 0));
+          updates.subtotal = nextSubtotal;
+          updates.discountAmount = discountAmount;
+          updates.totalAmount = Math.max(0, nextSubtotal - discountAmount);
+        }
+        tx.update(sessionRef, updates);
+      }
+    }
+
+    return { items: nextItems, activeStatuses: nextActiveStatuses };
+  });
+
+  return { mode: 'firestore', orderId, itemKey, status: nextStatus, ...result };
 }
